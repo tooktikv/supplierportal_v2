@@ -2,7 +2,7 @@
 
 ## Run locally
 
-The app lives in [web/](web) (Next.js). It has no backend; all data is fictional and saved in the browser.
+The app lives in [web/](web) (Next.js). It has no backend; all data is fictional and saved in the brows.
 
 ```bash
 cd web
@@ -55,3 +55,4 @@ Qualification: `lib/qsl-service.ts` holds the supplier-side operations (ownershi
 No authentication, authorization service, server-side persistence, real file storage, evaluator workflow, physical receipt confirmation, or supplier qualification service is connected. A production version must enforce supplier-company ownership and access controls on the server.
 
 Confirm the product-category master data, which categories require samples and approvals, authorized exceptions, onboarding gate criteria, response/resubmission limits, cancellation policy, required document types, and real support channels before connecting this prototype to production systems.
+hhhhhhhhhh
