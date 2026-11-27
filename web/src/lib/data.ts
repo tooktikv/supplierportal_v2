@@ -5,18 +5,30 @@ import { buyerRequestOf } from "./sample-request-flow";
 import { initialSrm } from "./srm";
 import { initialQsl } from "./qsl-slm-mock";
 
-export const learningVideoId = "";
+export const learningVideoId = "gv-MUVAMJ4s";
 
-export interface ThaiLaborItem { id: number; title: string; kind: "video" | "pdf"; videoId?: string; fileName?: string; pages?: number }
+export interface ThaiLaborItem { id: number; title: string; kind: "video" | "pdf" | "image"; videoId?: string; imageSrc?: string; pdfSrc?: string; fileName?: string; pages?: number }
 // Add YouTube video IDs here to enable the in-page video previews. PDFs use a mock viewer.
 export const thaiLaborItems: ThaiLaborItem[] = [
-  { id: 1, title: "1. VDO มาตรฐานแรงงานไทย นายจ้างอยู่ได้ ลูกจ้างอยู่ได้", kind: "video", videoId: "" },
-  { id: 2, title: "2. กฎหมายแรงงานที่ควรรู้มีอะไรบ้าง", kind: "pdf", fileName: "thai-labour-law-essentials.pdf", pages: 6 },
-  { id: 3, title: "3. VDO มรท.8001-2563 ระดับพื้นฐาน", kind: "video", videoId: "" },
-  { id: 4, title: "4. คู่มือข้อกำหนดมาตรฐานแรงงานไทย (มรท.8001-2563)", kind: "pdf", fileName: "thai-labour-standard-8001-2563-manual.pdf", pages: 8 },
-  { id: 5, title: "5. ข้อกำหนด 4.2.5 ผู้ส่งมอบหรือผู้รับเหมาช่วง", kind: "pdf", fileName: "requirement-4-2-5-suppliers-subcontractors.pdf", pages: 4 },
+  { id: 1, title: "1. VDO มาตรฐานแรงงานไทย นายจ้างอยู่ได้ ลูกจ้างอยู่ได้", kind: "video", videoId: "qixApqnAXK0" },
+  { id: 2, title: "2. กฎหมายแรงงานที่ควรรู้มีอะไรบ้าง", kind: "image", imageSrc: "/docs/thai-labour-law-infographic.jpg" },
+  { id: 3, title: "3. VDO มรท.8001-2563 ระดับพื้นฐาน", kind: "video", videoId: "8jNmGvvipww" },
+  { id: 4, title: "4. คู่มือข้อกำหนดมาตรฐานแรงงานไทย (มรท.8001-2563)", kind: "pdf", pdfSrc: "/docs/thai-labour-standard-8001-2563-manual.pdf", fileName: "thai-labour-standard-8001-2563-manual.pdf", pages: 50 },
+  { id: 5, title: "5. ข้อกำหนด 4.2.5 ผู้ส่งมอบหรือผู้รับเหมาช่วง", kind: "image", imageSrc: "/docs/requirement-4-2-5-infographic.jpg" },
 ];
 export const COMPANY = { name: "Asteron Industrial Supply", id: "SUP-20481", contact: "Maya Chen", email: "maya.chen@asteron.example", phone: "+1 (555) 014-7782" };
+
+/** Read-only registration data: the general info comes from another supplier registration system and the contact from the signed-in user. */
+export const REG_IMPORTED_DATA: Record<string, string> = {
+  _imported: "1",
+  companyType: "นิติบุคคล", country: "ไทย", regNo: "0105560123456", certDate: "15-03-2023", vatRegistered: "จดทะเบียนแล้ว",
+  companyPrefix: "บจก.", companyName: "แอสเทรอน อินดัสเทรียล ซัพพลาย", businessType: "ผู้ผลิต", employees: "120",
+  phone: "021234567", email: "demo@asteron.example", branchType: "สำนักงานใหญ่", branchCode: "00000", branchName: "",
+  c_prefix: "นางสาว", c_firstTh: "มายา", c_lastTh: "เฉิน", c_firstEn: "Maya", c_lastEn: "Chen",
+  c_position: "ผู้จัดการ", c_positionOther: "", c_dept: "ฝ่ายจัดซื้อ", c_deptOther: "",
+  a_country: "ไทย", a_line1: "99/9 ถนนสีลม", a_line2: "", a_province: "กรุงเทพมหานคร", a_district: "บางรัก", a_sub: "สีลม", a_postal: "10500",
+  c_phone: "027654321", c_mobileCc: "+66", c_mobile: "812345678", c_email: "maya.chen@asteron.example",
+};
 
 const initialRequests: RequestRec[] = [
     { id:"SR-2026-0146", name:"Compostable Courier Bag", code:"PKG-CB-310", category:"Packaging Materials", type:"Digital", status:"Action Required", created:"2026-10-27", updated:"2026-10-27", quantity:"", unit:"pieces", description:"Compostable courier bag, 310 x 420 mm.", address:"", recipient:"", deliveryDate:"", instructions:"", files:[], feedback:"", requiredCorrections:"", history:[],
@@ -104,7 +116,7 @@ export const initial: Db = {
     })),
     srm: initialSrm(),
     qsl: initialQsl(COMPANY.id),
-    registration: { status:"Draft", cocAccepted:false, step:1, data:{}, categories:[{main:"",sub:"",material:"",details:"",files:[]}] },
+    registration: { status:"Draft", cocAccepted:false, step:1, data:{ ...REG_IMPORTED_DATA }, categories:[{main:"",sub:"",material:"",details:"",files:[]}] },
     profile: {
       company: COMPANY.name, id: COMPANY.id, registration: "US-OR-927461", contact: COMPANY.contact,
       email: COMPANY.email, phone: COMPANY.phone, site: "2400 Harbor Way, Suite 100, Portland, OR 97201",

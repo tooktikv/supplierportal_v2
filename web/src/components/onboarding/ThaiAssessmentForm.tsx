@@ -3,18 +3,18 @@
 import { Fragment, useState } from "react";
 import { useRouter } from "next/navigation";
 import FormField from "@/components/sample-requests/FormField";
-import { kb } from "@/components/sample-requests/sample-utils";
-import { fmtDate, pushDocument, trackFile } from "@/lib/docs";
+import FileUpload from "@/components/FileUpload";
+import { fmtDate, pushDocument } from "@/lib/docs";
 import { useI18n } from "@/lib/i18n";
 import { routes } from "@/lib/routes";
 import { usePortal } from "@/lib/store";
 import { useConfirm } from "@/components/ConfirmDialog";
 import DemoFill from "@/components/DemoFill";
+import ResultTiles from "./ResultTiles";
 import { fillDemoAssessment } from "@/lib/demo";
 import { TLS_CRITERIA, TLS_QUESTIONS, tlsErrors, tlsResult, type TlsAnswer, type TlsAssessment } from "@/lib/tls-assessment";
 
 const TASK_ID = "thai-labor-assessment";
-const MAX_BYTES = 5 * 1024 * 1024;
 const STEPS = ["ข้อมูลทั่วไป", "แบบประเมินตนเอง 21 ข้อ", "สรุปผล"];
 const stepOf = (key: string) => (/^q\d+$/.test(key) || key === "notes" ? 1 : 0);
 
@@ -25,7 +25,9 @@ export default function ThaiAssessmentForm() {
   const confirm = useConfirm();
   const [step, setStep] = useState(0);
   const [errors, setErrors] = useState<Record<string, string>>({});
-  const state = db.onboarding.thaiAssessment as TlsAssessment;
+  // The total headcount comes from the company registration data and is not editable here.
+  const registeredTotal = String(db.registration.data.employees || "");
+  const state = { ...(db.onboarding.thaiAssessment as TlsAssessment), total: registeredTotal };
   const submitted = Boolean(state.submittedAt);
   const result = tlsResult(state.answers);
   const answered = TLS_QUESTIONS.filter((question) => state.answers[question.n]).length;
@@ -35,28 +37,36 @@ export default function ThaiAssessmentForm() {
     result.complete && !Object.keys(allErrors).some((key) => stepOf(key) === 1),
     result.complete,
   ];
-  const err = (key: string) => ({ hasError: Boolean(errors[key]), error: errors[key] });
+  // The male/female check shows as soon as either is typed; everything else waits for submit.
+  const err = (key: string) => {
+    const message = errors[key] || (key === "male" || key === "female" ? allErrors[key] : undefined);
+    return { hasError: Boolean(message), error: message };
+  };
 
   const update = (change: (value: TlsAssessment) => void) => {
     if (submitted) return;
     setErrors({});
     mutate((d) => change(d.onboarding.thaiAssessment as TlsAssessment));
   };
-  const text = (key: "total" | "male" | "female" | "otherStandards" | "notes") => ({
+  const text = (key: "male" | "female" | "otherStandards" | "notes") => ({
     name: key, value: state[key], onChange: (value: string) => update((draft) => void (draft[key] = value)), ...err(key),
   });
 
-  const pickCertificate = (list: FileList | null) => {
-    if (!list?.length) return;
-    if (list.length > 1) return toast("Upload only 1 PDF file.");
-    const file = list[0];
-    if (!/\.pdf$/i.test(file.name) || (file.type && file.type !== "application/pdf")) return toast("Only PDF files are accepted.");
-    if (file.size > MAX_BYTES) return toast("The file must be 5 MB or smaller.");
-    const meta = trackFile(file, "application/pdf");
-    update((draft) => void (draft.certFiles = [meta]));
-  };
-
+  // Moving forward (Next or a later step tab) needs every step on the way to be valid; going back is always allowed.
   const goTo = (next: number) => {
+    if (next > step && !submitted) {
+      const found = tlsErrors(state);
+      const blocked = Object.keys(found).filter((key) => stepOf(key) >= step && stepOf(key) < next);
+      if (blocked.length) {
+        const at = Math.min(...blocked.map(stepOf));
+        setErrors(Object.fromEntries(blocked.map((key) => [key, found[key]])));
+        toast(t("Complete the highlighted items in “{section}” before continuing.", { section: t(STEPS[at]) }));
+        setStep(at);
+        window.scrollTo({ top: 0 });
+        return;
+      }
+    }
+    setErrors({});
     setStep(next);
     window.scrollTo({ top: 0 });
   };
@@ -73,6 +83,7 @@ export default function ThaiAssessmentForm() {
     if (!(await confirm({ message: "Submit your F-TLS-01 self-assessment?", confirmLabel: "Submit" }))) return;
     mutate((d) => {
       const value = d.onboarding.thaiAssessment as TlsAssessment;
+      value.total = registeredTotal;
       value.submittedAt = new Date().toISOString();
       d.onboarding.tasks[TASK_ID] = 1;
       if (value.certified === "มี") pushDocument(d, value.certFiles, { name: "TLS 8001 certificate", type: "Quality Certification", group: "Pre-Screening" });
@@ -98,10 +109,10 @@ export default function ThaiAssessmentForm() {
         {step === 0 && (
           <>
             <div className="learning-module-heading"><div><span className="eyebrow">{t("SECTION 1/3 · FILL IN")}</span><h3>{t("ข้อมูลทั่วไป")}</h3></div></div>
-            <div className="form-grid">
-              <FormField label="จำนวนพนักงานรวม" {...text("total")} type="number" min="1" required hint="Whole number greater than 0" />
-              <FormField label="จำนวนพนักงานชาย" {...text("male")} type="number" min="1" required />
-              <FormField label="จำนวนพนักงานหญิง" {...text("female")} type="number" min="1" required hint="Male + female must equal the total" />
+            <div className="form-grid headcount-grid">
+              <FormField label="จำนวนพนักงานรวม (ดึงข้อมูลจากการลงทะเบียนบริษัท)" name="total" value={registeredTotal} onChange={() => {}} type="number" disabled required {...err("total")} />
+              <FormField label="จำนวนพนักงานชาย" {...text("male")} type="number" min="0" />
+              <FormField label="จำนวนพนักงานหญิง" {...text("female")} type="number" min="0" />
             </div>
             <fieldset className="quiz-question" disabled={submitted} data-field="certified">
               <legend>ได้รับการรับรอง TLS 8001 <span className="required">*</span></legend>
@@ -116,22 +127,7 @@ export default function ThaiAssessmentForm() {
             </fieldset>
             {errors.certified && <p className="sample-field-error" role="alert">{t(errors.certified)}</p>}
             {state.certified === "มี" && (
-              <div className="sample-form-section" data-field="certFiles">
-                <h4>{t("Upload TLS 8001 certificate")} <span className="required">*</span></h4>
-                <div className="upload-box">
-                  <div className="helper">{t("PDF only · 1 file · max 5 MB")}</div>
-                  <input type="file" accept=".pdf,application/pdf" aria-label={t("Upload TLS 8001 certificate")} disabled={submitted || state.certFiles.length >= 1} onChange={(e) => { pickCertificate(e.target.files); e.target.value = ""; }} />
-                  <div className="file-list">
-                    {state.certFiles.map((file) => (
-                      <div className="file-row" key={file.uid || file.name}>
-                        <span>▤ &nbsp;{file.name} <small>({kb(file.size)} KB)</small></span>
-                        {!submitted && <button type="button" aria-label={t("Remove {name}", { name: file.name })} onClick={() => update((draft) => void (draft.certFiles = []))}>{t("Remove")}</button>}
-                      </div>
-                    ))}
-                  </div>
-                </div>
-                {errors.certFiles && <p className="sample-field-error" role="alert">{t(errors.certFiles)}</p>}
-              </div>
+              <FileUpload name="certFiles" label="Upload TLS 8001 certificate" files={state.certFiles} max={1} required disabled={submitted} error={errors.certFiles} onChange={(files) => update((draft) => void (draft.certFiles = files))} />
             )}
             <FormField label="ได้รับการรับรองมาตรฐานสากล อื่นๆ (ระบุเพิ่มเติม)" {...text("otherStandards")} textarea full hint="Optional · max 5000 characters" />
           </>
@@ -178,36 +174,22 @@ export default function ThaiAssessmentForm() {
         {step === 2 && (
           <>
             <div className="learning-module-heading"><div><span className="eyebrow">{t("SECTION 3/3 · REVIEW")}</span><h3>{t("สรุปผล")}</h3></div></div>
-            <div className="tls-summary">
-              <h4>ผลการประเมิน (คำนวณโดยระบบ)</h4>
+            <>
               {result.complete ? (
-                <div className={`tls-score-card ${result.passed ? "passed" : "failed"}`}>
-                  <strong>{result.score}<small>/100</small></strong>
-                  <div>
-                    <span>ผลประเมิน</span>
-                    <b>{result.passed ? "ผ่าน" : "ไม่ผ่าน"}</b>
-                    <small>ระดับคะแนน: {result.level}</small>
-                  </div>
-                </div>
+                <ResultTiles
+                  passed={result.passed}
+                  title={result.passed ? "ผ่านการประเมิน" : "ไม่ผ่านการประเมิน"}
+                  tiles={[
+                    { label: "คะแนนรวม", value: `${result.score}/100` },
+                    { label: "ระดับคะแนน", value: result.level },
+                    { label: "ผลประเมิน", value: result.passed ? "ผ่าน" : "ไม่ผ่าน", tone: true },
+                  ]}
+                />
               ) : (
                 <div className="notice warning">ตอบแบบประเมินให้ครบ 21 ข้อเพื่อคำนวณคะแนน (ตอบแล้ว {answered}/21) <button className="text-link" onClick={() => goTo(1)}>ไปที่แบบประเมิน →</button></div>
               )}
-              <div className="form-grid">
-                <FormField label="คะแนนรวมทั้งหมด" name="tls-score" value={result.complete ? String(result.score) : ""} onChange={() => {}} readOnly placeholder="—" />
-                <div className="form-field">
-                  <label>ผลประเมิน</label>
-                  <div className="quiz-options tls-options">
-                    {[true, false].map((passed) => (
-                      <label className="quiz-option" key={String(passed)}>
-                        <input type="radio" disabled checked={result.complete && result.passed === passed} readOnly />
-                        <span>{passed ? "ผ่าน" : "ไม่ผ่าน"}</span>
-                      </label>
-                    ))}
-                  </div>
-                </div>
-              </div>
               <p className="mock-note">เกณฑ์: {TLS_CRITERIA.map((item) => `${item.label} ${item.level}`).join(" · ")}</p>
-            </div>
+            </>
           </>
         )}
 

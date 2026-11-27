@@ -12,7 +12,7 @@ import { useI18n } from "@/lib/i18n";
 import { allTasksComplete, buyerInterested, registrationDone } from "@/lib/onboarding";
 import { usePortal } from "@/lib/store";
 
-/** TEMPORARY: simulates Buyer-side (SLM) steps until that system exists; remove with lib/demo.ts. */
+/** TEMPORARY: simulates Sourcing-side (SLM) steps until that system exists; remove with lib/demo.ts. */
 export default function DemoOnboardingTools() {
   const { db, mutate, toast } = usePortal();
   const { t } = useI18n();
@@ -40,7 +40,7 @@ export default function DemoOnboardingTools() {
   };
   const interest = () => {
     mutate(simulateBuyerInterest);
-    toast("Simulated: a Buyer is interested in your company.");
+    toast("Simulated: Sourcing registered your company as a vendor and issued a Vendor Code.");
   };
   const reset = () => {
     mutate(resetSimulatedStages);
@@ -50,13 +50,13 @@ export default function DemoOnboardingTools() {
   return (
     <div className="notice demo-tools">
       <span>
-        <strong>{t("Demo shortcut (temporary)")}</strong> · {t("Simulate the Buyer-side (SLM) steps that are not built yet.")}
+        <strong>{t("Demo shortcut (temporary)")}</strong> · {t("Simulate the Sourcing-side (SLM) steps that are not built yet.")}
       </span>
       <div className="demo-tools-actions">
         <button className="button small" onClick={review}>{mark(reviewed)}{t("Procurement review done")}</button>
         <button className="button small" onClick={announce}>{mark(announced)}{t("Announce outcome")}</button>
         <button className="button small" onClick={evaluate}>{mark(evaluated)}{t("Evaluation result")}</button>
-        <button className="button small primary" onClick={interest}>{mark(interested)}{t("Buyer is interested")}</button>
+        <button className="button small primary" onClick={interest}>{mark(interested)}{t("Sourcing registers vendor")}</button>
         <button className="button small subtle" onClick={reset}>{t("Reset simulation")}</button>
       </div>
     </div>

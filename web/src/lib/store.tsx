@@ -5,6 +5,7 @@ import { createInitialDb } from "./data";
 import { useConfirm } from "@/components/ConfirmDialog";
 import { clearDb, loadDb, saveDb } from "./db";
 import { clearFilePreviews } from "./docs";
+import { clearRegistrationDraft, syncRegistrationDraft } from "./registration-draft";
 import type { Db } from "./types";
 
 interface ToastItem {
@@ -58,6 +59,7 @@ export function PortalProvider({ children }: { children: ReactNode }) {
       const next = structuredClone(getSnapshot());
       fn(next);
       if (!saveDb(next)) toast("Could not save changes in this browser.");
+      syncRegistrationDraft(next.registration);
       setCurrent(next);
     },
     [toast],
@@ -70,6 +72,7 @@ export function PortalProvider({ children }: { children: ReactNode }) {
       toast("Could not clear saved demo data in this browser.");
       return false;
     }
+    clearRegistrationDraft();
     setCurrent(createInitialDb());
     clearFilePreviews();
     toast("Demo data reset.");

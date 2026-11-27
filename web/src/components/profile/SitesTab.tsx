@@ -13,7 +13,7 @@ export default function SitesTab({ onAdd }: { onAdd: () => void }) {
       <h2>
         {t("Manufacturing sites")}{" "}
         <button className="button" onClick={onAdd}>
-          ＋ {t("เพิ่มข้อมูลโรงงาน")}
+          ＋ {t("Add site")}
         </button>
       </h2>
       <div className="table-wrap">
@@ -21,8 +21,10 @@ export default function SitesTab({ onAdd }: { onAdd: () => void }) {
           <thead>
             <tr>
               <th>{t("ลำดับ")}</th>
-              <th>{t("ชื่อโรงงานผู้ผลิตสินค้า")}</th>
+              <th>{t("ประเภทสถานที่")}</th>
+              <th>{t("ชื่อสถานที่")}</th>
               <th>{t("ที่อยู่")}</th>
+              <th>{t("Site contact")}</th>
               <th>{t("พิกัด (ละติจูด, ลองจิจูด)")}</th>
               <th>{t("Status")}</th>
             </tr>
@@ -31,10 +33,21 @@ export default function SitesTab({ onAdd }: { onAdd: () => void }) {
             {db.profile.factories.map((f, i) => (
               <tr key={i}>
                 <td>{i + 1}</td>
+                <td>{f.type ? t(f.type) : "—"}</td>
                 <td>
                   <strong>{t(f.name)}</strong>
                 </td>
                 <td>{t(f.location || [f.address, f.subdistrict, f.district, f.province, f.postal, f.country].filter(Boolean).join(" "))}</td>
+                <td>
+                  {f.contactName ? (
+                    <>
+                      <strong>{f.contactName}</strong>
+                      {f.contactMobile && <small className="cell-sub">{`${f.contactMobileCc || "+66"} ${f.contactMobile}`}</small>}
+                    </>
+                  ) : (
+                    "—"
+                  )}
+                </td>
                 <td>{f.lat && f.lng ? `${f.lat}, ${f.lng}` : "—"}</td>
                 <td>
                   <Badge status={f.status} />

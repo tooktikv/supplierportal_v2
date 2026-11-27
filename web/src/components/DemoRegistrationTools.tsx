@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { DEMO_TOOLS, fillDemoRegistration } from "@/lib/demo";
+import { DEMO_TOOLS, fillDemoRegistration, toggleDemoCompanyType } from "@/lib/demo";
 import { useI18n } from "@/lib/i18n";
 import { applyRegistration } from "@/lib/registration";
 import { routes } from "@/lib/routes";
@@ -18,6 +18,8 @@ export default function DemoRegistrationTools({ mode }: { mode: "fill" | "skip" 
     mutate(fillDemoRegistration);
     toast("Demo data filled. Use Next to review each step.");
   };
+  const individual = db.registration.data.companyType === "บุคคลธรรมดา";
+  const toggleType = () => mutate(toggleDemoCompanyType);
   const skip = () => {
     mutate((draft) => {
       fillDemoRegistration(draft);
@@ -31,6 +33,7 @@ export default function DemoRegistrationTools({ mode }: { mode: "fill" | "skip" 
     <div className="notice demo-tools">
       <span><strong>{t("Demo shortcut (temporary)")}</strong> · {t("Fill every registration step with sample data so you can click Next.")}</span>
       <div className="demo-tools-actions">
+        <button className="button small" onClick={toggleType}>{individual ? t("Switch to legal entity (demo)") : t("Switch to individual (demo)")}</button>
         <button className="button small" onClick={fill}>{t("Fill demo data")}</button>
         <button className="button small primary" onClick={skip}>{t("Skip registration (demo)")}</button>
       </div>

@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { Badge, InfoItem } from "@/components/ui";
+import Select from "@/components/Select";
 import { COMPANY } from "@/lib/data";
 import {
   DOC_TYPES,
@@ -210,9 +211,10 @@ interface UploadBodyProps {
   onFiles: (files: FileList | null) => void;
   onExpiry: (index: number, value: string) => void;
   onRemove: (index: number) => void;
+  errors: Record<string, string>;
 }
 
-function UploadBody({ meta, files, onMeta, onFiles, onExpiry, onRemove }: UploadBodyProps) {
+function UploadBody({ meta, files, onMeta, onFiles, onExpiry, onRemove, errors }: UploadBodyProps) {
   const { db } = usePortal();
   const { t } = useI18n();
   const typeOptions = [...new Set([...DOC_TYPES, ...db.documents.map((d) => d.type)])];
@@ -221,7 +223,7 @@ function UploadBody({ meta, files, onMeta, onFiles, onExpiry, onRemove }: Upload
   return (
     <>
       <div className="form-grid" style={{ alignItems: "start" }}>
-        <div className="form-field">
+        <div className={`form-field ${errors.name ? "has-error" : ""}`}>
           <label htmlFor="pending-name">
             {t("Document name")}{!meta.fixed && <> <span className="required">*</span></>}
           </label>
@@ -236,29 +238,28 @@ function UploadBody({ meta, files, onMeta, onFiles, onExpiry, onRemove }: Upload
             disabled={meta.fixed}
             onChange={(e) => onMeta({ ...meta, name: e.target.value })}
           />
+          <span className="form-error" role={errors.name ? "alert" : undefined}>{errors.name ? t(errors.name) : ""}</span>
         </div>
-        <div className="form-field">
+        <div className={`form-field ${errors.type ? "has-error" : ""}`}>
           <label htmlFor="pending-type">
             {t("Document type")}{!meta.fixed && <> <span className="required">*</span></>}
           </label>
-          <select
-            className="field-control"
+          <Select
             id="pending-type"
             disabled={meta.fixed}
             value={meta.type}
-            onChange={(e) => onMeta({ ...meta, type: e.target.value })}
-          >
-            <option value="">{t("Select a document type")}</option>
-            {typeOptions.map((option) => (
-              <option key={option} value={option}>{t(option)}</option>
-            ))}
-          </select>
+            clearable
+            placeholder={t("Select a document type")}
+            options={typeOptions.map((option) => ({ value: option, label: t(option) }))}
+            onChange={(type) => onMeta({ ...meta, type })}
+          />
+          <span className="form-error" role={errors.type ? "alert" : undefined}>{errors.type ? t(errors.type) : ""}</span>
         </div>
       </div>
       <small className="helper" style={{ display: "block", minHeight: 15, marginTop: 6 }}>
         {match && !meta.fixed ? t("This document already exists, so the file will be saved as a new version.") : ""}
       </small>
-      <label className="doc-drop" style={{ marginTop: 14 }}>
+      <label className={`doc-drop ${errors.files ? "has-error" : ""}`} style={{ marginTop: 14 }}>
         <input
           type="file"
           multiple
@@ -278,6 +279,7 @@ function UploadBody({ meta, files, onMeta, onFiles, onExpiry, onRemove }: Upload
           <small>{t("PDF, DOCX, JPG or PNG · max 10 MB per file")}</small>
         </span>
       </label>
+      {errors.files && <p className="sample-field-error" role="alert">{t(errors.files)}</p>}
       {files.length > 0 && (
         <>
           <p className="mock-note" style={{ margin: "12px 0 4px" }}>
@@ -311,6 +313,7 @@ export default function DocumentModal({ init, onClose }: { init: DocModalInit; o
   const [sel, setSel] = useState({ v: init.v, f: 0 });
   const [pending, setPending] = useState<PendingMeta | null>(init.upload);
   const [files, setFiles] = useState<FileMeta[]>([]);
+  const [errors, setErrors] = useState<Record<string, string>>({});
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -352,7 +355,10 @@ export default function DocumentModal({ init, onClose }: { init: DocModalInit; o
       }
       added.push(trackFile(file, file.type || ext));
     }
-    if (added.length) setFiles((cur) => [...cur, ...added]);
+    if (added.length) {
+      setErrors((e) => ({ ...e, files: "" }));
+      setFiles((cur) => [...cur, ...added]);
+    }
   };
 
   const setExpiry = (i: number, value: string) => setFiles((cur) => cur.map((f, n) => (n === i ? { ...f, expiry: value } : f)));
@@ -361,9 +367,14 @@ export default function DocumentModal({ init, onClose }: { init: DocModalInit; o
     if (!pending) return;
     const name = pending.name.trim();
     const { type } = pending;
-    if (!name) return toast("Enter a document name.");
-    if (!type) return toast("Select a document type.");
-    if (!files.length) return toast("Choose at least one file.");
+    // Fields are checked in the order they appear, and every problem is shown at once.
+    const next: Record<string, string> = {};
+    if (!name) next.name = "Enter a document name.";
+    else if (name.length > 255) next.name = "Maximum 255 characters.";
+    if (!type) next.type = "Select a document type.";
+    if (!files.length) next.files = "Choose at least one file.";
+    setErrors(next);
+    if (Object.keys(next).length) return toast("Complete the highlighted fields.");
     const saved: { index: number; versions: number; name: string }[] = [];
     mutate((draft) => {
       const match = findDocByName(draft, name, type);
@@ -390,7 +401,7 @@ export default function DocumentModal({ init, onClose }: { init: DocModalInit; o
         if (e.target === e.currentTarget && !uploading) onClose();
       }}
     >
-      <div className="modal-dialog preview-dialog" role="dialog" aria-modal="true" aria-labelledby="doc-modal-title">
+      <div className={`modal-dialog ${uploading ? "form-dialog" : "preview-dialog"}`} role="dialog" aria-modal="true" aria-labelledby="doc-modal-title">
         <button type="button" className="modal-close" aria-label={t("Close")} onClick={onClose}>
           ×
         </button>
@@ -410,7 +421,11 @@ export default function DocumentModal({ init, onClose }: { init: DocModalInit; o
               <UploadBody
                 meta={pending}
                 files={files}
-                onMeta={setPending}
+                onMeta={(meta) => {
+                  setErrors((e) => ({ ...e, name: meta.name !== pending.name ? "" : e.name, type: meta.type !== pending.type ? "" : e.type }));
+                  setPending(meta);
+                }}
+                errors={errors}
                 onFiles={addFiles}
                 onExpiry={setExpiry}
                 onRemove={(i) => setFiles((cur) => cur.filter((_, n) => n !== i))}

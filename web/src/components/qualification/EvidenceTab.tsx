@@ -1,10 +1,12 @@
 "use client";
 
 import { useState } from "react";
+import FileUpload from "@/components/FileUpload";
+import Select from "@/components/Select";
 import { Field, Input, Radios, Section } from "@/components/srm/fields";
-import { DOC_TYPES, docVersions, fmtDate, trackFile } from "@/lib/docs";
+import { DOC_TYPES, docVersions, fmtDate } from "@/lib/docs";
 import { useI18n } from "@/lib/i18n";
-import { inScope, QSL_RULES, validateEvidenceFile, type EvidenceRef } from "@/lib/qsl";
+import { inScope, QSL_RULES, type EvidenceRef } from "@/lib/qsl";
 import { attachDocument, docKey, removeEvidence, uploadEvidence } from "@/lib/qsl-service";
 import { usePortal } from "@/lib/store";
 import type { FileMeta } from "@/lib/types";
@@ -57,10 +59,7 @@ function AddEvidence({ ctx, target, replaces, onDone }: { ctx: TabCtx; target: T
       {mode === "existing" ? (
         <>
           <Field label="Document" name={`doc-${target.id}`} span={3} error={errors.docId} hint="Documents of the accepted types that are already in your Company Profile.">
-            <select className="field-control" id={`doc-${target.id}`} value={docId} onChange={(e) => { setErrors({}); setDocId(e.target.value); }}>
-              <option value="">{eligible.length ? t("Select a document") : t("No matching document available")}</option>
-              {eligible.map(({ doc, id }) => <option key={id} value={id}>{doc.name} · v{docVersions(doc).length}{doc.expiry && doc.expiry !== "—" ? ` · ${t("Expiry date")} ${fmtDate(doc.expiry)}` : ""}</option>)}
-            </select>
+            <Select id={`doc-${target.id}`} value={docId} clearable placeholder={eligible.length ? t("Select a document") : t("No matching document available")} options={eligible.map(({ doc, id }) => ({ value: id, label: `${doc.name} · v${docVersions(doc).length}${doc.expiry && doc.expiry !== "—" ? ` · ${t("Expiry date")} ${fmtDate(doc.expiry)}` : ""}` }))} onChange={(value) => { setErrors({}); setDocId(value); }} />
           </Field>
           <Input name={`note-${target.id}`} label="Note" value={form.note} span={4} error={errors.note} hint="Optional" onChange={set("note")} />
           <div className="reg-s4"><button type="button" className="button primary" onClick={attach}>{t("Attach document")}</button></div>
@@ -72,18 +71,8 @@ function AddEvidence({ ctx, target, replaces, onDone }: { ctx: TabCtx; target: T
           <Input name={`issue-${target.id}`} label="Issue date" type="date" value={form.issue} span={1} error={errors.issue} hint="Optional" onChange={set("issue")} />
           <Input name={`expiry-${target.id}`} label="Expiry date" type="date" value={form.expiry} span={1} error={errors.expiry} hint="Leave empty if it does not expire" onChange={set("expiry")} />
           <Input name={`desc-${target.id}`} label="Description" value={form.note} span={2} error={errors.note} hint="Optional" onChange={set("note")} />
-          <Field label="File" name={`file-${target.id}`} span={4} required error={errors.files} hint={`PDF, JPG or PNG · max ${QSL_RULES.maxFileMb} MB`}>
-            <input className="field-control" id={`file-${target.id}`} type="file" accept=".pdf,.jpg,.jpeg,.png" onChange={(e) => {
-              const picked = e.target.files?.[0];
-              e.target.value = "";
-              if (!picked) return;
-              const problem = validateEvidenceFile(picked);
-              if (problem) { setFile(null); return toast(t(problem, { mb: QSL_RULES.maxFileMb })); }
-              setErrors({});
-              setFile(trackFile(picked, picked.type || picked.name.split(".").pop() || ""));
-            }} />
-            {file && <small>{file.name}</small>}
-          </Field>
+          <FileUpload name={`file-${target.id}`} label="File" files={file ? [file] : []} max={1} required error={errors.files} accept={QSL_RULES.allowedExtensions} maxMb={QSL_RULES.maxFileMb} hint={`PDF, JPG or PNG · max ${QSL_RULES.maxFileMb} MB`}
+            onChange={(next) => { setErrors({}); setFile(next[0] ?? null); }} />
           <div className="reg-s4"><button type="button" className="button primary" onClick={upload}>{t(replaces ? "Replace evidence" : "Upload and attach")}</button></div>
         </>
       )}

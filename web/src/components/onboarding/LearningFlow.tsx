@@ -1,9 +1,9 @@
 "use client";
 
-import { useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
+import { useEffect, useRef, type CSSProperties, type ReactNode, type RefObject } from "react";
 import { useRouter } from "next/navigation";
 import { Badge } from "@/components/ui";
-import { learningLessons, learningQuestions, learningVideoId } from "@/lib/data";
+import { learningQuestions, learningVideoId } from "@/lib/data";
 import { fmtDate } from "@/lib/docs";
 import { useI18n } from "@/lib/i18n";
 import { routes } from "@/lib/routes";
@@ -11,6 +11,13 @@ import { usePortal } from "@/lib/store";
 import DemoFill from "@/components/DemoFill";
 import { useConfirm } from "@/components/ConfirmDialog";
 import { fillDemoLearning } from "@/lib/demo";
+import ResultTiles from "./ResultTiles";
+import YouTubeWatch from "./YouTubeWatch";
+
+/** "tiles": result headline with score / percentage / result tiles; "ring": score ring with a pass/fail badge. */
+const QUIZ_RESULT_LAYOUT: "ring" | "tiles" = "tiles";
+const POLICY_PDF = "/docs/sustainable-sourcing-policy.pdf";
+const POLICY_URL = "https://www.cpfworldwide.com/th/sustainability/policy";
 
 interface QuizResult {
   score: number;
@@ -40,7 +47,6 @@ export default function LearningFlow() {
   const { t } = useI18n();
   const confirm = useConfirm();
   const router = useRouter();
-  const [consentChecked, setConsentChecked] = useState(false);
   const headingRef = useRef<HTMLHeadingElement>(null);
   const focusOnStep = useRef(false);
 
@@ -69,19 +75,26 @@ export default function LearningFlow() {
     mutate((d) => void (d.onboarding.learningFlow.step = step));
   };
 
+  // The video must be played to the end before it can be acknowledged; this stays true after a reload.
+  const markWatched = () => {
+    if (flow.videoWatched || flow.videoCompleted) return;
+    mutate((d) => void (d.onboarding.learningFlow.videoWatched = true));
+    toast("Video finished. Tick the checkbox to continue.");
+  };
+
   const completeVideo = () => {
     if (flow.videoCompleted) return;
+    if (learningVideoId && !flow.videoWatched) return toast("Watch the video to the end before confirming.");
     mutate((d) => {
       d.onboarding.learningFlow.videoCompleted = true;
       d.onboarding.tasks["sourcing-policy"] = 1;
     });
-    toast("Demo video completed. Progress: 1/3.");
+    toast("Video completed. Progress: 1/3.");
   };
 
   const acceptConsent = () => {
     if (!flow.videoCompleted) return toast("Complete the e-learning video first.");
     if (flow.consentAccepted) return;
-    if (!consentChecked) return toast("Confirm that you have read and accept the document.");
     mutate((d) => {
       const f = d.onboarding.learningFlow;
       f.consentAccepted = true;
@@ -126,16 +139,10 @@ export default function LearningFlow() {
     section = (
       <article className="card learning-module">
         <StepHeading number={1} title="E-learning video" complete={completed[0]} available headingRef={headingRef} />
+        {learningVideoId && !flow.videoWatched && !flow.videoCompleted && <small className="video-rule">({t("Watch the video to the end to continue. Skipping ahead is not allowed.")})</small>}
         <div className="learning-video-placeholder">
           {learningVideoId ? (
-            <iframe
-              className="learning-video-embed"
-              title={t("Sustainable Sourcing Policy and Supplier Guiding Principles video")}
-              src={`https://www.youtube-nocookie.com/embed/${encodeURIComponent(learningVideoId)}`}
-              allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
-              allowFullScreen
-              loading="lazy"
-            />
+            <YouTubeWatch videoId={learningVideoId} title={t("Sustainable Sourcing Policy and Supplier Guiding Principles video")} enforce={!flow.videoWatched && !flow.videoCompleted} onEnded={markWatched} />
           ) : (
             <>
               <span aria-hidden="true">▶</span>
@@ -144,9 +151,24 @@ export default function LearningFlow() {
             </>
           )}
         </div>
-        <button className="button primary" onClick={completeVideo} disabled={flow.videoCompleted}>
-          {flow.videoCompleted ? t("Video demo completed") : t("Mark video complete (demo)")}
-        </button>
+        {learningVideoId ? (
+          <>
+            <label className="commitment-row">
+              <input
+                id="video-consent"
+                type="checkbox"
+                checked={Boolean(flow.videoCompleted)}
+                disabled={!flow.videoWatched || flow.videoCompleted}
+                onChange={completeVideo}
+              />
+              <span>{t("I have watched this video and acknowledge it.")}</span>
+            </label>
+          </>
+        ) : (
+          <button className="button primary" onClick={completeVideo} disabled={flow.videoCompleted}>
+            {flow.videoCompleted ? t("Video demo completed") : t("Mark video complete (demo)")}
+          </button>
+        )}
       </article>
     );
   } else if (activeStep === 1) {
@@ -154,34 +176,24 @@ export default function LearningFlow() {
       <article className="card learning-module">
         <StepHeading number={2} title="Consent / Accept document" complete={completed[1]} available={Boolean(flow.videoCompleted)} headingRef={headingRef} />
         <h4>{t("Sustainable Sourcing Policy and Supplier Guiding Principles")}</h4>
-        <div className="policy-document policy-preview" role="region" aria-label={t("Sustainable sourcing policy preview")}>
-          {learningLessons.map((lesson) => (
-            <div key={lesson.id}>
-              <h4>{t(lesson.title)}</h4>
-              <p className="lesson-summary">{t(lesson.summary)}</p>
-              <ul className="lesson-points">
-                {lesson.points.map((point) => (
-                  <li key={point}>{t(point)}</li>
-                ))}
-              </ul>
-            </div>
-          ))}
-          <p className="mock-note">{t("Original prototype policy summary, not an official policy or legal agreement.")}</p>
+        <div className="policy-pdf">
+          <iframe src={`${POLICY_PDF}#view=FitH`} title={t("Sustainable sourcing policy preview")} />
         </div>
         <label className="commitment-row">
           <input
             id="policy-consent"
             type="checkbox"
-            checked={Boolean(flow.consentAccepted) || consentChecked}
+            checked={Boolean(flow.consentAccepted)}
             disabled={!flow.videoCompleted || flow.consentAccepted}
-            onChange={(e) => setConsentChecked(e.target.checked)}
+            onChange={acceptConsent}
           />
-          <span>{t("I have read and accept the Sustainable Sourcing Policy and Supplier Guiding Principles (mock version 1.0).")}</span>
+          <span>
+            {t("I acknowledge and confirm that I will comply with the Sustainable Sourcing Policy and Business Partner Guidelines of Charoen Pokphand Foods Public Company Limited and its subsidiaries (the Company), as announced on the Company’s website (")}
+            <a href={POLICY_URL} target="_blank" rel="noopener noreferrer">{POLICY_URL}</a>
+            {t(") correctly and completely in the conduct of business.")}
+          </span>
         </label>
-        <button className="button primary" onClick={acceptConsent} disabled={!consentChecked || !flow.videoCompleted || flow.consentAccepted}>
-          {flow.consentAccepted ? t("Document accepted") : t("Accept document")}
-        </button>
-        {flow.consentAccepted && <p className="mock-note">{t("Accepted on {date} · Mock version 1.0", { date: fmtDate(flow.acceptedAt) })}</p>}
+        {flow.consentAccepted && <p className="mock-note">{t("Accepted on {date}", { date: fmtDate(flow.acceptedAt) })}</p>}
       </article>
     );
   } else {
@@ -189,35 +201,32 @@ export default function LearningFlow() {
       <article className="card learning-module">
         <StepHeading number={3} title="Questionnaire" complete={completed[2]} available={!locked} headingRef={headingRef} />
         {result ? (
-          <>
-            <div className={`quiz-summary ${result.passed ? "passed" : "needs-review"}`}>
-              <div className="quiz-score">
+          QUIZ_RESULT_LAYOUT === "tiles" ? (
+          <ResultTiles
+            passed={result.passed}
+            title={result.passed ? t("Questionnaire passed") : t("Not passed")}
+            tiles={[
+              { label: t("Score"), value: `${result.score}/${total}` },
+              { label: t("Percentage"), value: `${Math.round((result.score / total) * 100)}%` },
+              { label: t("Result"), value: result.passed ? t("Passed") : t("Not passed"), tone: true },
+            ]}
+          />
+          ) : (
+          <div className={`quiz-result ${result.passed ? "passed" : "failed"}`} role="status">
+            <div className="quiz-ring" style={{ "--pct": `${Math.round((result.score / total) * 100)}%` } as CSSProperties}>
+              <div className="quiz-ring-inner">
                 <strong>
                   {result.score}/{total}
                 </strong>
-                <span>{Math.round((result.score / total) * 100)}%</span>
-              </div>
-              <div className="quiz-summary-copy">
-                <h4>{result.passed ? t("Questionnaire passed") : t("Not passed")}</h4>
-                <p>
-                  {t("Pass mark: {pass}/{total} (80%)", { pass: passMark, total })}
-                </p>
+                <span>{t("Score")}</span>
               </div>
             </div>
-            <div className="quiz-breakdown">
-              {learningQuestions.map((question, index) => {
-                const ok = result.answers[index] === question.answer;
-                return (
-                  <div className="quiz-breakdown-row" key={question.text}>
-                    <span>
-                      {index + 1}. {t(question.text)}
-                    </span>
-                    <strong className={ok ? "correct-answer" : "incorrect-answer"}>{ok ? t("Correct") : t("Incorrect")}</strong>
-                  </div>
-                );
-              })}
+            <div className="quiz-result-body">
+              <span className="quiz-result-badge">{result.passed ? `✓ ${t("Passed")}` : `✕ ${t("Not passed")}`}</span>
+              <div className="quiz-result-percent">{Math.round((result.score / total) * 100)}%</div>
             </div>
-          </>
+          </div>
+          )
         ) : (
           <>
             <p className="lesson-summary">{t("Questions from Sustainable Sourcing Policy and Supplier Guiding Principles.")}</p>

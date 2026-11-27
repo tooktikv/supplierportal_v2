@@ -1,5 +1,5 @@
 // TEMPORARY demo shortcuts: set DEMO_TOOLS to false (or delete this file and its callers) before production.
-import { COMPANY, learningQuestions, supplierQuestionnaire, thaiLaborItems } from "./data";
+import { COMPANY, learningQuestions, REG_IMPORTED_DATA, supplierQuestionnaire, thaiLaborItems } from "./data";
 import { highRiskTopics } from "./onboarding";
 import { RISK_QUESTIONS } from "./risk";
 import type { SampleSubmission } from "./sample-request-flow";
@@ -34,25 +34,32 @@ export function fillDemoRateCard(request: QslRequest, response: QslResponse) {
 
 const file = (name: string, type = "application/pdf", expiry = "2027-12-31"): FileMeta => ({ name, size: 240000, type, ...(type === "application/pdf" ? { expiry } : {}) });
 
+/** Simulates the other registration system reporting a different company type. */
+export function toggleDemoCompanyType(db: Db) {
+  const data = db.registration.data;
+  data.companyType = data.companyType === "บุคคลธรรมดา" ? "นิติบุคคล" : "บุคคลธรรมดา";
+  data.o_same = false;
+}
+
 /** Mutates db.registration so every registration step passes validation. */
 export function fillDemoRegistration(db: Db) {
   const r = db.registration;
-  const [first = "Maya", ...rest] = COMPANY.contact.split(" ");
   r.cocAccepted = true;
   r.cocAt = r.cocAt || new Date().toISOString();
+  const sameAsContact = r.data.companyType === "บุคคลธรรมดา" && r.data.o_same;
   r.data = {
+    ...REG_IMPORTED_DATA,
     ...r.data,
-    companyType: "นิติบุคคล", country: "ไทย", regNo: "0105560123456", certDate: "15-03-2023", vatRegistered: "จดทะเบียนแล้ว",
-    companyPrefix: "บจก.", companyName: "แอสเทรอน อินดัสเทรียล ซัพพลาย", businessType: "ผู้ผลิต", employees: "120",
-    phone: "021234567", email: "demo@asteron.example", branchType: "สำนักงานใหญ่", branchCode: "00000", branchName: "",
-    c_same: false, c_prefix: "นางสาว", c_firstTh: "มายา", c_lastTh: "เฉิน", c_firstEn: first, c_lastEn: rest.join(" ") || "Chen",
-    c_position: "ผู้จัดการ", c_positionOther: "", c_dept: "ฝ่ายจัดซื้อ", c_deptOther: "", c_phone: "0812345678", c_email: COMPANY.email,
-    o_prefix: "นาย", o_firstTh: "สมชาย", o_lastTh: "ใจดี", o_firstEn: "Somchai", o_lastEn: "Jaidee",
-    o_position: "กรรมการผู้จัดการ", o_positionOther: "", o_dept: "ฝ่ายบริหาร", o_deptOther: "", o_phone: "0898765432", o_email: "somchai@asteron.example",
-    a_country: "ไทย", a_line1: "99/9 ถนนสีลม", a_line2: "", a_province: "กรุงเทพมหานคร", a_district: "บางรัก", a_sub: "สีลม", a_postal: "10500",
-    lat: "13.7279", lng: "100.5241", mapQuery: "",
+    ...(sameAsContact
+      ? {}
+      : {
+          o_prefix: "นาย", o_firstTh: "สมชาย", o_lastTh: "ใจดี", o_firstEn: "Somchai", o_lastEn: "Jaidee",
+          o_position: "กรรมการผู้จัดการ", o_positionOther: "", o_dept: "ฝ่ายบริหาร", o_deptOther: "", o_phone: "022345678", o_mobileCc: "+66", o_mobile: "898765432", o_email: "somchai@asteron.example",
+        }),
+    lat: "13.7279", lng: "100.5241",
     f_companyInfo: [file("company-info.pdf")], f_certificate: [file("company-certificate.pdf")], f_vat20: [file("vat-pp20.pdf")],
-    f_signerId: [file("signer-id.pdf")], f_sitePhotos: [file("site-photo.png", "image/png")], photoConfirm: true,
+    f_signerId: [file("signer-id.pdf")], f_idCopy: [file("id-card.pdf")], f_houseReg: [file("house-registration.pdf")],
+    f_sitePhotos: [file("site-photo.png", "image/png")], photoConfirm: true,
   };
   r.categories = [{ main: "อะไหล่และอุปกรณ์", sub: "อุปกรณ์ความปลอดภัย", material: "อุปกรณ์ป้องกันส่วนบุคคล", details: "Demo category details.", files: [file("catalog.pdf")] }];
 }
@@ -79,7 +86,7 @@ export function fillDemoCommitment(db: Db) {
 
 export function fillDemoAssessment(db: Db) {
   Object.assign(db.onboarding.thaiAssessment, {
-    total: "120", male: "70", female: "50", certified: "ไม่มี", certFiles: [], otherStandards: "ISO 9001",
+    male: "70", female: "50", certified: "ไม่มี", certFiles: [], otherStandards: "ISO 9001",
     answers: Object.fromEntries(TLS_QUESTIONS.map((question) => [question.n, "ใช่"])), notes: "",
   });
 }
@@ -98,7 +105,7 @@ export function fillDemoRisk(db: Db) {
   }
 }
 
-// Stand-ins for the Buyer-side system (SLM), which is not built yet.
+// Stand-ins for the Sourcing-side system (SLM), which is not built yet.
 const today = () => new Date().toISOString().slice(0, 10);
 
 export function simulateProcurementReview(db: Db) {
@@ -113,8 +120,10 @@ export function simulateEvaluation(db: Db) {
   db.onboarding.evaluation = { status: "Completed", updated: today() };
 }
 
+export const DEMO_VENDOR_CODE = "V100248";
+
 export function simulateBuyerInterest(db: Db) {
-  db.onboarding.buyerInterest = { status: "Interested", buyer: "Olivia Martin · Northstar Procurement", at: today() };
+  db.onboarding.buyerInterest = { status: "Interested", buyer: "Olivia Martin · Northstar Procurement", at: today(), vendorCode: DEMO_VENDOR_CODE };
 }
 
 export function resetSimulatedStages(db: Db) {

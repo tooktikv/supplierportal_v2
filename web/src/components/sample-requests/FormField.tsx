@@ -1,6 +1,7 @@
 "use client";
 
 import { useI18n } from "@/lib/i18n";
+import Select from "@/components/Select";
 
 interface FormFieldProps {
   label: string;
@@ -16,6 +17,7 @@ interface FormFieldProps {
   textarea?: boolean;
   type?: string;
   readOnly?: boolean;
+  disabled?: boolean;
   placeholder?: string;
   min?: string;
 }
@@ -34,6 +36,7 @@ export default function FormField({
   textarea,
   type = "text",
   readOnly,
+  disabled,
   placeholder,
   min,
 }: FormFieldProps) {
@@ -42,18 +45,13 @@ export default function FormField({
   let control;
   if (select) {
     control = (
-      <select className="field-control" id={name} value={current} onChange={(e) => onChange(e.target.value)}>
-        <option value="">{t(placeholder || "Choose a category")}</option>
-        {select.map((c) => (
-          <option key={c} value={c}>{t(c)}</option>
-        ))}
-      </select>
+      <Select id={name} value={current} clearable placeholder={t(placeholder || "Choose a category")} options={select.map((c) => ({ value: c, label: t(c) }))} onChange={onChange} disabled={disabled} />
     );
   } else if (textarea) {
-    control = <textarea className="field-control" id={name} placeholder={placeholder && t(placeholder)} value={current} onChange={(e) => onChange(e.target.value)} />;
+    control = <textarea className="field-control" id={name} readOnly={readOnly} disabled={disabled} placeholder={placeholder && t(placeholder)} value={current} onChange={(e) => onChange(e.target.value)} />;
   } else {
     control = (
-      <input className="field-control" id={name} type={type} value={current} readOnly={readOnly} placeholder={placeholder && t(placeholder)} min={min} onChange={(e) => onChange(e.target.value)} />
+      <input className="field-control" id={name} type={type} value={current} readOnly={readOnly} disabled={disabled} placeholder={placeholder && t(placeholder)} min={min} onChange={(e) => onChange(e.target.value)} />
     );
   }
   return (

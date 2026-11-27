@@ -1,75 +1,40 @@
 "use client";
 
 import { InfoItem } from "@/components/ui";
+import { reviewValue } from "@/components/registration/RegReview";
 import { useI18n } from "@/lib/i18n";
+import { vendorCodeOf } from "@/lib/onboarding";
+import { REG_STEP1 } from "@/lib/registration";
 import { usePortal } from "@/lib/store";
-import ProfileEntryForm from "./ProfileEntryForm";
 
-interface Props {
-  editing: boolean;
-  onEdit: () => void;
-  onCancel: () => void;
-  onSaved: () => void;
-}
+/** Contact channels stay on the Contacts tab, so the company details leave them out. */
+const HIDDEN = new Set(["phone", "email"]);
+const GENERAL = REG_STEP1[0];
+const ADDRESS = REG_STEP1[3];
 
-export default function CompanyInfoTab({ editing, onEdit, onCancel, onSaved }: Props) {
-  const { db, mutate, toast } = usePortal();
+/** Company details as submitted at onboarding: imported from the other supplier registration system, so read-only. */
+export default function CompanyInfoTab() {
+  const { db } = usePortal();
   const { t } = useI18n();
-  const p = db.profile;
-
-  const save = (v: Record<string, string>) => {
-    mutate((draft) => {
-      Object.assign(draft.profile, {
-        company: v.company.trim(),
-        registration: v.registration.trim(),
-        contact: v.contact.trim(),
-        email: v.email.trim(),
-        phone: v.phone.trim(),
-        site: v.site.trim(),
-      });
-      const first = draft.profile.contacts[0];
-      if (first) Object.assign(first, { name: draft.profile.contact, email: draft.profile.email, phone: draft.profile.phone });
+  const data = db.registration.data;
+  const vendorCode = vendorCodeOf(db);
+  const items = (fields: typeof GENERAL.fields) =>
+    fields.filter((f) => !HIDDEN.has(f.k)).map((f) => {
+      const value = reviewValue(f, data);
+      return value === null ? null : <InfoItem key={f.k} label={f.label.replace(/ \(ไม่บังคับ\)$/, "")} value={value} />;
     });
-    onSaved();
-    toast("Profile information saved locally for this prototype.");
-  };
 
   return (
     <>
-      <h2>
-        {t("Company information")}{" "}
-        {!editing && (
-          <button className="button" onClick={onEdit}>
-            {t("Edit information")}
-          </button>
-        )}
-      </h2>
-      {editing ? (
-        <ProfileEntryForm
-          submitLabel="Save changes"
-          onCancel={onCancel}
-          onSubmit={save}
-          fields={[
-            { name: "company", label: "Supplier company", value: p.company },
-            { name: "registration", label: "Registration number", value: p.registration },
-            { name: "contact", label: "Company owner / primary contact", value: p.contact },
-            { name: "email", label: "Business email", value: p.email, type: "email" },
-            { name: "phone", label: "Phone", value: p.phone, type: "tel" },
-            { name: "site", label: "Registered address", value: p.site },
-          ]}
-        />
-      ) : (
-        <div className="info-grid">
-          <InfoItem label="Supplier company" value={p.company} />
-          <InfoItem label="Supplier ID" value={p.id} />
-          <InfoItem label="Registration number" value={p.registration} />
-          <InfoItem label="Company owner / primary contact" value={p.contact} />
-          <InfoItem label="Email" value={p.email} />
-          <InfoItem label="Phone" value={p.phone} />
-          <InfoItem label="Registered address" value={p.site} />
-          <InfoItem label="Product categories" value={p.categories.map((category) => t(category)).join(", ")} />
-        </div>
-      )}
+      <h2>{t("Company information")}</h2>
+      <p className="helper">{t(GENERAL.hint!)}</p>
+      <div className="info-grid">
+        <InfoItem label="Supplier ID" value={db.profile.id} />
+        {vendorCode && <InfoItem label="Vendor Code" value={vendorCode} />}
+        {items(GENERAL.fields)}
+      </div>
+      <h3 className="modal-subtitle">{t(ADDRESS.title)}</h3>
+      <div className="info-grid">{items(ADDRESS.fields)}</div>
     </>
   );
 }

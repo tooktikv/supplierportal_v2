@@ -3,6 +3,7 @@
 import type { ReactNode } from "react";
 import DemoFill from "@/components/DemoFill";
 import { Field, Input, Radios, Section } from "@/components/srm/fields";
+import Select from "@/components/Select";
 import { fillDemoRateCard } from "@/lib/demo";
 import { useI18n } from "@/lib/i18n";
 import { emptyLine, emptySkill, inScope, skillGroups, type QslCriterion, type QslResponse, type SkillResponse } from "@/lib/qsl";
@@ -40,10 +41,7 @@ function SkillSection({ ctx, criterion }: { ctx: TabCtx; criterion: QslCriterion
       {skill.offered === "Yes" && (
         <>
           <Field label="Self-rating" name={`${key}-selfRating`} span={2} required error={errorOf(ctx, `${key}.selfRating`)} hint={selected ? selected.description : "Your own rating. SLM verifies it separately."}>
-            <select className="field-control" id={`${key}-selfRating`} value={skill.selfRating} disabled={!editable} onChange={(e) => update((draft) => void (draft.selfRating = e.target.value))}>
-              <option value="">{t("Select a rating")}</option>
-              {request.ratingScale.map((item) => <option key={item.level} value={item.level}>{item.level} · {t(item.name)}</option>)}
-            </select>
+            <Select id={`${key}-selfRating`} value={skill.selfRating} disabled={!editable} clearable placeholder={t("Select a rating")} options={request.ratingScale.map((item) => ({ value: String(item.level), label: `${item.level} · ${t(item.name)}` }))} onChange={(value) => update((draft) => void (draft.selfRating = value))} />
           </Field>
           <Input name={`${key}-comment`} label="Comments / explanation" type="textarea" value={skill.comment} disabled={!editable} error={errorOf(ctx, `${key}.comment`)} hint="Optional · max 2000 characters"
             onChange={(value) => update((draft) => void (draft.comment = value))} />
@@ -72,10 +70,7 @@ function SkillSection({ ctx, criterion }: { ctx: TabCtx; criterion: QslCriterion
                     return (
                       <tr key={line.id}>
                         {cell("level", (
-                          <select className="field-control" aria-label={t("Level")} value={line.level} disabled={!editable} onChange={(e) => set("level")(e.target.value)}>
-                            <option value="">{t("Select")}</option>
-                            {request.ratingScale.map((item) => <option key={item.level} value={item.level}>{item.level} · {t(item.name)}</option>)}
-                          </select>
+                          <Select ariaLabel={t("Level")} value={line.level} disabled={!editable} clearable placeholder={t("Select")} options={request.ratingScale.map((item) => ({ value: String(item.level), label: `${item.level} · ${t(item.name)}` }))} onChange={(value) => set("level")(value)} />
                         ))}
                         {cell("headcount", <input className="field-control" aria-label={t("Headcount")} inputMode="numeric" value={line.headcount} disabled={!editable} onChange={(e) => set("headcount")(e.target.value)} />)}
                         {cell("avgYears", <input className="field-control" aria-label={t("Average years of experience")} inputMode="decimal" value={line.avgYears} disabled={!editable} onChange={(e) => set("avgYears")(e.target.value)} />)}

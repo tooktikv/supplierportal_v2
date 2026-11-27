@@ -65,16 +65,23 @@ export function tlsResult(answers: Record<number, TlsAnswer>) {
   return { complete, score, level: criterion.level, passed: criterion.passed };
 }
 
+const isCount = (value: string) => /^\d+$/.test(value);
 const isPositiveInt = (value: string) => /^[1-9]\d*$/.test(value.trim());
 
 export function tlsErrors(state: TlsAssessment) {
   const errors: Record<string, string> = {};
   if (!isPositiveInt(state.total)) errors.total = "Enter a whole number greater than 0.";
-  if (!isPositiveInt(state.male)) errors.male = "Enter a whole number greater than 0.";
-  if (!isPositiveInt(state.female)) errors.female = "Enter a whole number greater than 0.";
-  if (!errors.total && !errors.male && !errors.female && Number(state.male) + Number(state.female) !== Number(state.total)) {
-    errors.male = "Male and female employees must add up to the total.";
-    errors.female = "Male and female employees must add up to the total.";
+  // Male and female counts are optional; once either is filled, male + female (blank counts as 0) must equal the total.
+  const male = state.male.trim();
+  const female = state.female.trim();
+  if (male && !isCount(male)) errors.male = "Enter a whole number, 0 or more.";
+  if (female && !isCount(female)) errors.female = "Enter a whole number, 0 or more.";
+  if (!errors.total && !errors.male && !errors.female && (male || female)) {
+    const sum = Number(male || 0) + Number(female || 0);
+    if (sum !== Number(state.total)) {
+      errors.male = "Male and female employees must add up to the total.";
+      errors.female = "Male and female employees must add up to the total.";
+    }
   }
   if (!state.certified) errors.certified = "Select Yes or No.";
   if (state.certified === "มี" && state.certFiles.length !== 1) errors.certFiles = "Upload your TLS 8001 certificate (PDF, 1 file, max 5 MB).";

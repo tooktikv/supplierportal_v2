@@ -57,7 +57,7 @@ export default function OnboardingPage() {
                 <span className={`stage-marker ${s.status === "Completed" ? "stage-done" : ""}`}>{s.status === "Completed" ? "✓" : i + 1}</span>
                 <div className="stage-copy">
                   <strong>{t(s.title)}</strong>
-                  <small>{t(s.description, s.vars)}</small>
+                  <small>{t(s.description)}</small>
                 </div>
                 <span className="stage-state">
                   <Badge status={s.status} />

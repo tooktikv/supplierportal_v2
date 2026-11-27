@@ -3,8 +3,8 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import FormField from "@/components/sample-requests/FormField";
-import { kb } from "@/components/sample-requests/sample-utils";
-import { fmtDate, pushDocument, trackFile } from "@/lib/docs";
+import FileUpload from "@/components/FileUpload";
+import { fmtDate, pushDocument } from "@/lib/docs";
 import { useI18n } from "@/lib/i18n";
 import { routes } from "@/lib/routes";
 import { usePortal } from "@/lib/store";
@@ -17,7 +17,6 @@ import MockPdf, { downloadMockPdf } from "./MockPdf";
 const TASK_ID = "thai-labor-commitment";
 const TITLE = "หนังสือแสดงความมุ่งมั่นของผู้ส่งมอบหรือผู้รับเหมาช่วง";
 const FILE_NAME = "F-TLS-02-commitment-letter.pdf";
-const MAX_BYTES = 5 * 1024 * 1024;
 
 interface Commitment {
   accepted: boolean;
@@ -44,16 +43,6 @@ export default function ThaiCommitmentForm() {
     if (submitted) return;
     setErrors({});
     mutate((d) => change(d.onboarding.thaiCommitment as Commitment));
-  };
-
-  const pickFile = (list: FileList | null) => {
-    if (!list?.length) return;
-    if (list.length > 1) return toast("Upload only 1 PDF file.");
-    const file = list[0];
-    if (!/\.pdf$/i.test(file.name) || (file.type && file.type !== "application/pdf")) return toast("Only PDF files are accepted.");
-    if (file.size > MAX_BYTES) return toast("The file must be 5 MB or smaller.");
-    const meta = trackFile(file, "application/pdf");
-    update((value) => void (value.files = [meta]));
   };
 
   const submit = async () => {
@@ -130,24 +119,14 @@ export default function ThaiCommitmentForm() {
         )}
         {state.method === "Download" && (
           <div className="sample-form-section" data-field="files">
-            <h4>{t("Download and upload the signed document")} <span className="required">*</span></h4>
+            <h4>{t("Download and upload the signed document")}</h4>
             <p className="helper">{t("1. Download the letter and sign it by hand. 2. Scan it and upload the signed PDF below.")}</p>
             <button type="button" className="button small" onClick={() => downloadMockPdf(FILE_NAME, ["F-TLS-02 Commitment letter", "Mock document for the prototype", `Supplier: ${company}`, `Signer: ${signer}`])}>
               ↓ {t("Download document")}
             </button>
-            <div className="upload-box" style={{ marginTop: 14 }}>
-              <div className="helper">{t("PDF only · 1 file · max 5 MB")}</div>
-              <input type="file" accept=".pdf,application/pdf" aria-label={t("Signed commitment letter")} disabled={submitted || state.files.length >= 1} onChange={(e) => { pickFile(e.target.files); e.target.value = ""; }} />
-              <div className="file-list">
-                {state.files.map((file) => (
-                  <div className="file-row" key={file.uid || file.name}>
-                    <span>▤ &nbsp;{file.name} <small>({kb(file.size)} KB)</small></span>
-                    {!submitted && <button type="button" aria-label={t("Remove {name}", { name: file.name })} onClick={() => update((value) => void (value.files = []))}>{t("Remove")}</button>}
-                  </div>
-                ))}
-              </div>
+            <div style={{ marginTop: 14 }}>
+              <FileUpload name="files" label="Signed commitment letter" files={state.files} max={1} required disabled={submitted} error={errors.files} onChange={(files) => update((value) => void (value.files = files))} />
             </div>
-            {errors.files && <p className="sample-field-error" role="alert">{t(errors.files)}</p>}
           </div>
         )}
         {submitted ? (

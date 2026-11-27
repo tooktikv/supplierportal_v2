@@ -86,7 +86,7 @@ export default function PortalShell({ children }: { children: ReactNode }) {
         <div className="company-mini">
           <span>{t("SUPPLIER ACCOUNT")}</span>
           <strong>{db.profile.company}</strong>
-          <BuyerInterestBadge />
+          <BuyerInterestBadge showCode />
         </div>
         <div className="nav-label">{t("Workspace")}</div>
         <nav className="nav-list" aria-label={t("Main navigation")}>

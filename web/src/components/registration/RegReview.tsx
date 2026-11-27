@@ -5,11 +5,12 @@ import { useI18n } from "@/lib/i18n";
 import { REG_STEP1, regCatFields, regDocFields, type RegData, type RegFieldSpec } from "@/lib/registration";
 import type { Db } from "@/lib/types";
 
-function reviewValue(f: RegFieldSpec, data: RegData): string | null {
+export function reviewValue(f: RegFieldSpec, data: RegData): string | null {
   if ((f.show && !f.show(data)) || f.dis?.(data)) return null;
   const v = data[f.k];
   if (f.t === "file") return (v || []).map((x: { name: string }) => x.name).join(", ") || "—";
   if (f.t === "checkbox") return v ? "ยืนยันแล้ว" : "ไม่ได้เลือก";
+  if (f.t === "phone") return v ? `${data[f.ccKey!] ?? "+66"} ${v}` : "—";
   return v || "—";
 }
 

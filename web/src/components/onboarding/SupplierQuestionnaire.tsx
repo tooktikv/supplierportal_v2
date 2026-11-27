@@ -1,14 +1,15 @@
 "use client";
 
-import { Fragment, type ChangeEvent } from "react";
-import { useRouter } from "next/navigation";
+import { Fragment, useState } from "react";
 import { Badge } from "@/components/ui";
 import DemoFill from "@/components/DemoFill";
+import FileUpload from "@/components/FileUpload";
+import ResultTiles from "./ResultTiles";
 import { useConfirm } from "@/components/ConfirmDialog";
 import { Footer, Input, Radios, Section } from "@/components/srm/fields";
 import { supplierQuestionnaire } from "@/lib/data";
 import { fillDemoQuestionnaire } from "@/lib/demo";
-import { pushDocument, todayIso, trackFile } from "@/lib/docs";
+import { fmtDate, pushDocument } from "@/lib/docs";
 import { useI18n } from "@/lib/i18n";
 import {
   questionnaireAvailable,
@@ -17,11 +18,9 @@ import {
   taskBlockedMessage,
   taskCount,
 } from "@/lib/onboarding";
-import { routes } from "@/lib/routes";
 import { usePortal } from "@/lib/store";
 import type { FileMeta } from "@/lib/types";
 
-const MAX_PDF_BYTES = 5 * 1024 * 1024;
 const stripNumber = (question: string) => question.replace(/^\d+\.\s*/, "");
 /** Question index where each group of the form starts. */
 const GROUPS: Record<number, string> = { 0: "Quality and food safety", 6: "Sustainability", 8: "Other areas" };
@@ -29,13 +28,17 @@ const GROUPS: Record<number, string> = { 0: "Quality and food safety", 6: "Susta
 export default function SupplierQuestionnaire({ done }: { done: number }) {
   const { db, mutate, toast } = usePortal();
   const { t, lang } = useI18n();
-  const router = useRouter();
   const confirm = useConfirm();
   const answers = db.onboarding.questionnaireAnswers;
   const userQuestions = supplierQuestionnaire.filter(([, , type]) => type !== "system");
   const answered = userQuestions.filter(([key]) => ["Yes", "No"].includes(answers[key]?.answer)).length;
   const locked = done >= 1;
+  const [open, setOpen] = useState<Record<string, boolean>>({});
+  const toggle = (key: string) => setOpen((o) => ({ ...o, [key]: !o[key] }));
+  const yesNo = (value: string) => (lang === "th" ? (value === "Yes" ? "มี" : "ไม่มี") : value);
   const complete = questionnaireComplete(db);
+  const yesCount = userQuestions.filter(([key]) => answers[key]?.answer === "Yes").length;
+  const fileCount = userQuestions.reduce((sum, [key]) => sum + (answers[key]?.answer === "Yes" ? (answers[key]?.files || []).length : 0), 0);
 
   const setAnswer = (key: string, value: "Yes" | "No") => {
     if (!questionnaireAvailable(db)) return toast(taskBlockedMessage(db, "supplier-questionnaire"));
@@ -59,45 +62,9 @@ export default function SupplierQuestionnaire({ done }: { done: number }) {
     mutate((d) => void (d.onboarding.questionnaireAnswers[key].documentType = value));
   };
 
-  const addFiles = (key: string, event: ChangeEvent<HTMLInputElement>) => {
-    const selected = Array.from(event.target.files || []);
-    event.target.value = "";
-    if (taskCount(db, "supplier-questionnaire")) return;
-    const question = supplierQuestionnaire.find(([k]) => k === key);
-    const response = answers[key];
-    if (!question || !response || response.answer !== "Yes") return;
-    const limit = question[3] || 1;
-    const accepted: FileMeta[] = [];
-    for (const file of selected) {
-      const isPdf = file.type === "application/pdf" || file.name.toLowerCase().endsWith(".pdf");
-      if (!isPdf) {
-        toast(t("{name} is not a PDF file.", { name: file.name }));
-        continue;
-      }
-      if (file.size > MAX_PDF_BYTES) {
-        toast(t("{name} exceeds the 5 MB limit.", { name: file.name }));
-        continue;
-      }
-      accepted.push(trackFile(file, "application/pdf"));
-    }
-    const remaining = limit - (response.files || []).length;
-    if (accepted.length > remaining) toast(t(limit === 1 ? "This question allows up to 1 file." : "This question allows up to {limit} files.", { limit }));
-    mutate((d) => {
-      const r = d.onboarding.questionnaireAnswers[key];
-      r.files = [...(r.files || []), ...accepted.slice(0, Math.max(0, remaining))];
-    });
-  };
-
-  const setExpiry = (key: string, index: number, value: string) => {
-    const file = answers[key]?.files?.[index];
-    if (!file || taskCount(db, "supplier-questionnaire")) return;
-    if (value && value < todayIso()) return toast("Expiry date cannot be in the past.");
-    mutate((d) => void (d.onboarding.questionnaireAnswers[key].files[index].expiry = value));
-  };
-
-  const removeFile = (key: string, index: number) => {
-    if (!answers[key] || taskCount(db, "supplier-questionnaire")) return;
-    mutate((d) => void d.onboarding.questionnaireAnswers[key].files.splice(index, 1));
+  const setFiles = (key: string, files: FileMeta[]) => {
+    if (taskCount(db, "supplier-questionnaire") || answers[key]?.answer !== "Yes") return;
+    mutate((d) => void (d.onboarding.questionnaireAnswers[key].files = files));
   };
 
   const setNote = (key: string, value: string) => {
@@ -125,9 +92,10 @@ export default function SupplierQuestionnaire({ done }: { done: number }) {
           });
       });
       d.onboarding.tasks["supplier-questionnaire"] = 1;
+      d.onboarding.questionnaireSubmittedAt = new Date().toISOString();
     });
     toast("Questionnaire submitted.");
-    router.push(routes.onboarding);
+    window.scrollTo({ top: 0 });
   };
 
   /** A question is done when it is answered and, for Yes, its documents are in place. */
@@ -142,16 +110,77 @@ export default function SupplierQuestionnaire({ done }: { done: number }) {
   return (
     <div className="reg-main">
       {!locked && <DemoFill onFill={() => mutate((d) => fillDemoQuestionnaire(d))} />}
-      <div className="card section-card qn-summary">
-        <div className="qn-summary-top">
-          <div>
-            <h2>{t("{answered} / {total} answered", { answered, total: userQuestions.length })}</h2>
-            <p className="helper">{t("Answer Yes or No. When Yes is selected, provide the required PDF evidence. Files are represented by metadata only in this browser and are not uploaded.")}</p>
-          </div>
+      {locked ? (
+        <div className="card section-card qn-summary">
+          <ResultTiles
+            passed
+            title={t("Questionnaire submitted")}
+            tiles={[
+              { label: t("Answered"), value: `${answered}/${userQuestions.length}` },
+              { label: t("Answered Yes"), value: String(yesCount) },
+              { label: t("Documents attached"), value: String(fileCount) },
+            ]}
+          />
+          <p className="helper">
+            {db.onboarding.questionnaireSubmittedAt ? `${t("Submitted on {date}", { date: fmtDate(db.onboarding.questionnaireSubmittedAt) })} · ` : ""}
+            {t("Your answers and attached documents are below. They can no longer be edited.")}
+          </p>
         </div>
-        <div className="progress-track"><div className="progress-fill" style={{ width: `${(answered / userQuestions.length) * 100}%` }} /></div>
-      </div>
+      ) : (
+        <div className="card section-card qn-summary">
+          <div className="qn-summary-top">
+            <div>
+              <h2>{t("{answered} / {total} answered", { answered, total: userQuestions.length })}</h2>
+              <p className="helper">{t("Answer Yes or No. When Yes is selected, provide the required PDF evidence. Files are represented by metadata only in this browser and are not uploaded.")}</p>
+            </div>
+          </div>
+          <div className="progress-track"><div className="progress-fill" style={{ width: `${(answered / userQuestions.length) * 100}%` }} /></div>
+        </div>
+      )}
 
+      {locked ? (
+        <Section title="Your answers" hint="Select a question to see its answer, documents and note.">
+          <div className="reg-s4 qn-readonly">
+            {supplierQuestionnaire.map(([key, question, documents], index) => {
+              const system = documents === "system";
+              const response = answers[key] || {};
+              const value: string = system ? questionnaireSystemAnswer(db, key) : response.answer || "";
+              const files: FileMeta[] = system ? [] : response.files || [];
+              const isOpen = Boolean(open[key]) && !system;
+              return (
+                <div className={`risk-item qn-item ${isOpen ? "open" : ""}`} key={key}>
+                  <button type="button" className={`risk-item-head qn-item-head ${system ? "static" : ""}`} disabled={system} aria-expanded={system ? undefined : isOpen} aria-controls={`qn-body-${key}`} onClick={() => toggle(key)}>
+                    <strong>{index + 1}. {stripNumber(question)}</strong>
+                    <span className={`status ${value === "Yes" ? "green" : "gray"}`}>{yesNo(value) || "—"}</span>
+                    <small>{system ? t("System generated") : files.length ? t("{n} documents", { n: files.length }) : t("No documents")}</small>
+                    <span className="qn-item-toggle">{system ? "" : <>{t(isOpen ? "Hide details" : "View details")} <span className="risk-chevron" aria-hidden="true">▾</span></>}</span>
+                  </button>
+                  {isOpen && (
+                    <div className="risk-item-body qn-item-body" id={`qn-body-${key}`}>
+                      {response.documentType && <p><small>{t("Document type")}</small><strong>{response.documentType}</strong></p>}
+                      {files.length > 0 && (
+                        <div>
+                          <small className="qn-body-label">{t("Supporting document")}</small>
+                          <div className="file-list">
+                            {files.map((file, fileIndex) => (
+                              <div className="file-row" key={file.uid || `${file.name}-${fileIndex}`}>
+                                <span className="file-name">▤ &nbsp;{file.name} <small>({((file.size || 0) / 1024).toFixed(0)} KB)</small></span>
+                                <span className="file-expiry">{t("Expiry date")}: {file.expiry ? fmtDate(file.expiry) : "—"}</span>
+                              </div>
+                            ))}
+                          </div>
+                        </div>
+                      )}
+                      <p><small>{t("Note")}</small><strong>{response.note || "—"}</strong></p>
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        </Section>
+      ) : (
+      <>
       {supplierQuestionnaire.map(([key, question, documents, maxFiles], index) => {
         const title = stripNumber(question);
         const heading = GROUPS[index] ? <h3 className="qn-group">{t(GROUPS[index])}</h3> : null;
@@ -180,38 +209,7 @@ export default function SupplierQuestionnaire({ done }: { done: number }) {
               <Input name={`qn-${key}-doctype`} label="Document type" type="select" options={documents} value={response.documentType || ""} placeholder="Select a document type" required disabled={locked} onChange={(value) => setDocumentType(key, value)} />
             )}
             {response.answer === "Yes" && (
-              <div className="form-field reg-field reg-s4">
-                <div className={`doc-card ${files.length ? "done" : ""}`}>
-                  <div className="doc-card-head">
-                    <span className="doc-icon">▤</span>
-                    <div>
-                      <strong>{t("Supporting document")} <span className="required">*</span></strong>
-                      <small>{t(limit === 1 ? "PDF only · maximum 5 MB per file · up to 1 file" : "PDF only · maximum 5 MB per file · up to {limit} files", { limit })}</small>
-                    </div>
-                    <span className="doc-state">{files.length ? t("✓ Uploaded {n}/{max}", { n: files.length, max: limit }) : t("Not uploaded")}</span>
-                  </div>
-                  <label className={`doc-drop ${files.length >= limit || locked ? "full" : ""}`}>
-                    <input type="file" accept=".pdf,application/pdf" multiple={limit > 1} aria-label={t("Supporting document")} onChange={(e) => addFiles(key, e)} disabled={locked || files.length >= limit} />
-                    <span className="doc-drop-icon">↑</span>
-                    <span><b>{files.length >= limit ? t(limit === 1 ? "Maximum 1 file uploaded" : "Maximum {max} files uploaded", { max: limit }) : <>{t("Drag a file here or")} <u>{t("choose a file")}</u></>}</b></span>
-                  </label>
-                  {files.length > 0 && (
-                    <div className="file-list">
-                      {files.map((file, fileIndex) => (
-                        <div className="file-row" key={file.uid || `${file.name}-${fileIndex}`}>
-                          <span className="file-ico">PDF</span>
-                          <span className="file-name">{file.name}<small>{((file.size || 0) / 1024).toFixed(0)} KB</small></span>
-                          <button type="button" aria-label={t("Remove {name}", { name: file.name })} onClick={() => removeFile(key, fileIndex)} disabled={locked}>{t("Remove")}</button>
-                          <label className="file-expiry">
-                            {t("Expiry date")}
-                            <input type="date" min={todayIso()} value={file.expiry || ""} disabled={locked} onChange={(e) => setExpiry(key, fileIndex, e.target.value)} />
-                          </label>
-                        </div>
-                      ))}
-                    </div>
-                  )}
-                </div>
-              </div>
+              <FileUpload name={`qn-${key}-files`} label="Supporting document" files={files} max={limit} expiry required disabled={locked} hint={t(limit === 1 ? "PDF only · maximum 5 MB per file · up to 1 file" : "PDF only · maximum 5 MB per file · up to {limit} files", { limit })} onChange={(next) => setFiles(key, next)} />
             )}
             <Input name={`qn-${key}-note`} label="Note" type="textarea" value={note} hint={t("Optional · {n}/5000 characters", { n: note.length })} placeholder="Describe additional details about the product or service" disabled={locked} onChange={(value) => setNote(key, value)} />
           </Section>
@@ -219,9 +217,14 @@ export default function SupplierQuestionnaire({ done }: { done: number }) {
         );
       })}
 
+      </>
+      )}
+
+      {!locked && (
       <Footer note={t("{n} of {total} supplier responses completed · Conditional documents: {state}", { n: answered, total: userQuestions.length, state: complete ? t("complete") : t("incomplete") })}>
         <button className="button primary" onClick={submit} disabled={!complete || locked}>{t("Submit questionnaire")}</button>
       </Footer>
+      )}
     </div>
   );
 }

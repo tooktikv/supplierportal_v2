@@ -92,7 +92,7 @@ export interface Db {
   };
   onboarding: Record<string, any> & {
     tasks: Record<string, number>;
-    riskAssessment: { answers: Record<string, Record<number, number>>; submittedAt?: string };
+    riskAssessment: { answers: Record<string, Record<number, number>>; submittedAt?: string; /** Time each High-rated area was submitted; an area is locked once it is here. */ submitted?: Record<string, string> };
     questionnaireAnswers: Record<string, any>;
     learningFlow: Record<string, any>;
   };

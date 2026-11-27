@@ -15,7 +15,7 @@ import { demoSampleSubmission } from "@/lib/demo";
 import type { RequestRec } from "@/lib/types";
 import BuyerRequestBrief from "./BuyerRequestBrief";
 import FormField from "./FormField";
-import UploadBox from "./UploadBox";
+import FileUpload from "@/components/FileUpload";
 
 function SubmissionEditor({ request }: { request: RequestRec }) {
   const { db, mutate, toast } = usePortal();
@@ -111,12 +111,9 @@ function SubmissionEditor({ request }: { request: RequestRec }) {
                 </div>
               </section>
               <section className="sample-form-section" data-field="files">
-                <h2>{t("Sample documents")} {documentsRequired ? <span className="required">*</span> : <small className="helper">{t("(optional)")}</small>}</h2>
-                <UploadBox files={submission.files} helper="Specification, catalog, test report or COA · PDF, DOCX, JPG or PNG · max 10 MB per file" labelRemove
-                  onAdd={(files) => update("files", [...submission.files, ...files])}
-                  onExpiry={(index, expiry) => update("files", submission.files.map((file, position) => position === index ? { ...file, expiry } : file))}
-                  onRemove={(index) => update("files", submission.files.filter((_, position) => position !== index))} />
-                {errors.files && <p className="sample-field-error" role="alert">{t(errors.files)}</p>}
+                <h2>{t("Sample documents")} {!documentsRequired && <small className="helper">{t("(optional)")}</small>}</h2>
+                <FileUpload name="sampleFiles" label="Specification, catalog, test report or COA" files={submission.files} expiry accept={["pdf", "docx", "jpg", "jpeg", "png"]} maxMb={10}
+                  required={documentsRequired} error={errors.files} onChange={(files) => update("files", files)} />
               </section>
               {onsite && <section className="sample-form-section">
                 <h2>{t("Proposed onsite review")}</h2>

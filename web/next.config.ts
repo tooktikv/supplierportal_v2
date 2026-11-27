@@ -18,6 +18,8 @@ const nextConfig: NextConfig = {
         turbopack: { resolveAlias: { "next/navigation": "./src/lib/offline-navigation.ts" } },
       }
     : {
+        // Block the device-location API so a supplier's current position is never read into the form.
+        headers: async () => [{ source: "/:path*", headers: [{ key: "Permissions-Policy", value: "geolocation=()" }] }],
         cacheComponents: true,
         partialPrefetching: true,
         // Only validate segments that export `instant`; hides the dev-only "Insight" badge.

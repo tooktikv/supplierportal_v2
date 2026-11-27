@@ -2,8 +2,10 @@
 
 import { useState } from "react";
 import SiteModal from "@/components/SiteModal";
+import ContactModal from "./ContactModal";
 import { BuyerInterestBadge } from "@/components/BuyerInterest";
 import { Badge, PageHeading } from "@/components/ui";
+import { vendorCodeOf } from "@/lib/onboarding";
 import { usePortal } from "@/lib/store";
 import { useI18n } from "@/lib/i18n";
 import CompanyInfoTab from "./CompanyInfoTab";
@@ -18,19 +20,18 @@ const TABS = ["Company information", "Contacts", "Manufacturing sites", "Importa
 
 export default function ProfilePage() {
   const { db } = usePortal();
+  const vendorCode = vendorCodeOf(db);
   const { t } = useI18n();
   const p = db.profile;
   const [tab, setTab] = useState(TABS[0]);
-  const [editing, setEditing] = useState(false);
-  const [addingContact, setAddingContact] = useState(false);
+  const [contactModal, setContactModal] = useState<{ index: number | null } | null>(null);
   const [siteOpen, setSiteOpen] = useState(false);
   const [docFilter, setDocFilter] = useState("All");
   const [docModal, setDocModal] = useState<DocModalInit | null>(null);
 
   const showTab = (next: string) => {
     setTab(next);
-    setEditing(false);
-    setAddingContact(false);
+    setContactModal(null);
     setSiteOpen(false);
     setDocModal(null);
   };
@@ -43,11 +44,13 @@ export default function ProfilePage() {
         <div>
           <h2>{p.company}</h2>
           <p>
-            {t("Supplier ID {id}", { id: p.id })} · {p.site}
+            {t("Supplier ID {id}", { id: p.id })}{vendorCode ? ` · ${t("Vendor Code")} ${vendorCode}` : ""} · {p.site}
           </p>
         </div>
-        <BuyerInterestBadge />
-        <Badge status="Verified" />
+        <div className="profile-badges">
+          <BuyerInterestBadge />
+          <Badge status="Verified" />
+        </div>
       </div>
       <div className="profile-tabs" role="tablist">
         {TABS.map((name) => (
@@ -57,28 +60,8 @@ export default function ProfilePage() {
         ))}
       </div>
       <div className="card detail-section profile-tab-content">
-        {tab === "Company information" && (
-          <CompanyInfoTab
-            editing={editing}
-            onEdit={() => {
-              setEditing(true);
-              setAddingContact(false);
-            }}
-            onCancel={() => setEditing(false)}
-            onSaved={() => setEditing(false)}
-          />
-        )}
-        {tab === "Contacts" && (
-          <ContactsTab
-            adding={addingContact}
-            onAdd={() => {
-              setAddingContact(true);
-              setEditing(false);
-            }}
-            onCancel={() => setAddingContact(false)}
-            onSaved={() => setAddingContact(false)}
-          />
-        )}
+        {tab === "Company information" && <CompanyInfoTab />}
+        {tab === "Contacts" && <ContactsTab onAdd={() => setContactModal({ index: null })} onEdit={(index) => setContactModal({ index })} />}
         {tab === "Manufacturing sites" && <SitesTab onAdd={() => setSiteOpen(true)} />}
         {tab === "Important documents" && <DocumentsPanel filter={docFilter} onFilter={setDocFilter} onOpen={setDocModal} />}
         {tab === "Products" && <ProductsTab />}
@@ -88,6 +71,7 @@ export default function ProfilePage() {
         </div>
       </div>
       <SiteModal open={siteOpen} onClose={() => setSiteOpen(false)} />
+      {contactModal && <ContactModal index={contactModal.index} onClose={() => setContactModal(null)} />}
       {docModal && <DocumentModal init={docModal} onClose={() => setDocModal(null)} />}
     </>
   );

@@ -12,6 +12,7 @@ import DemoFill from "@/components/DemoFill";
 import { useConfirm } from "@/components/ConfirmDialog";
 import { fillDemoThaiLabor } from "@/lib/demo";
 import MockPdf from "./MockPdf";
+import YouTubeWatch from "./YouTubeWatch";
 
 const TASK_ID = "thai-labor-standard";
 
@@ -21,7 +22,7 @@ export default function ThaiLaborFlow() {
   const confirm = useConfirm();
   const router = useRouter();
   const headingRef = useRef<HTMLHeadingElement>(null);
-  const flow = db.onboarding.thaiLabor as { accepted: Record<number, string>; step?: number };
+  const flow = db.onboarding.thaiLabor as { accepted: Record<number, string>; watched?: Record<number, string>; step?: number };
   const accepted = flow.accepted || {};
   const total = thaiLaborItems.length;
   const doneCount = thaiLaborItems.filter((item) => accepted[item.id]).length;
@@ -29,6 +30,9 @@ export default function ThaiLaborFlow() {
   const activeStep = Number.isInteger(flow.step) ? Math.max(0, Math.min(flow.step as number, availableStep)) : availableStep;
   const item = thaiLaborItems[activeStep];
   const isAccepted = Boolean(accepted[item.id]);
+  // A video with an embedded player must be watched to the end before it can be accepted.
+  const mustWatch = item.kind === "video" && Boolean(item.videoId);
+  const watched = !mustWatch || Boolean(flow.watched?.[item.id]) || isAccepted;
 
   const setStep = (step: number) => {
     if (step < 0 || step > availableStep) return toast("Accept the current item before continuing.");
@@ -36,8 +40,17 @@ export default function ThaiLaborFlow() {
     headingRef.current?.focus({ preventScroll: true });
   };
 
+  const markWatched = () => {
+    if (flow.watched?.[item.id]) return;
+    mutate((d) => {
+      d.onboarding.thaiLabor.watched = { ...d.onboarding.thaiLabor.watched, [item.id]: new Date().toISOString() };
+    });
+    toast("Video completed. You can now accept this item.");
+  };
+
   const accept = () => {
     if (isAccepted) return;
+    if (!watched) return toast("Watch the video to the end before accepting.");
     mutate((d) => {
       d.onboarding.thaiLabor.step = activeStep;
       d.onboarding.thaiLabor.accepted[item.id] = new Date().toISOString();
@@ -68,22 +81,16 @@ export default function ThaiLaborFlow() {
         <article className="card learning-module">
           <div className="learning-module-heading">
             <div>
-              <span className="eyebrow">{t("ITEM {id}/{total}", { id: item.id, total })} · {item.kind === "video" ? t("VIDEO") : t("PDF DOCUMENT")}</span>
+              <span className="eyebrow">{t("ITEM {id}/{total}", { id: item.id, total })} · {item.kind === "video" ? t("VIDEO") : item.kind === "image" ? t("INFOGRAPHIC") : t("PDF DOCUMENT")}</span>
               <h3 tabIndex={-1} ref={headingRef}>{t(item.title)}</h3>
+              {mustWatch && !watched && <small className="video-rule">({t("Watch the video to the end to continue. Skipping ahead is not allowed.")})</small>}
             </div>
             <Badge status={isAccepted ? "Completed" : "In Progress"} />
           </div>
           {item.kind === "video" ? (
             <div className="learning-video-placeholder">
               {item.videoId ? (
-                <iframe
-                  className="learning-video-embed"
-                  title={item.title}
-                  src={`https://www.youtube-nocookie.com/embed/${encodeURIComponent(item.videoId)}`}
-                  allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
-                  allowFullScreen
-                  loading="lazy"
-                />
+                <YouTubeWatch key={item.id} videoId={item.videoId} title={t(item.title)} enforce={!watched} onEnded={markWatched} />
               ) : (
                 <>
                   <span aria-hidden="true">▶</span>
@@ -92,12 +99,21 @@ export default function ThaiLaborFlow() {
                 </>
               )}
             </div>
+          ) : item.kind === "image" ? (
+            <div className="infographic-viewer">
+              {/* eslint-disable-next-line @next/next/no-img-element -- static infographic served from /public */}
+              <img src={item.imageSrc} alt={t(item.title)} />
+            </div>
+          ) : item.pdfSrc ? (
+            <div className="infographic-viewer">
+              <iframe className="thai-labor-pdf" src={`${item.pdfSrc}#view=FitH`} title={t(item.title)} />
+            </div>
           ) : (
             <MockPdf title={t(item.title)} fileName={item.fileName || "document.pdf"} pages={item.pages || 1} />
           )}
           <label className="commitment-row">
-            <input id={`accept-${item.id}`} type="checkbox" checked={isAccepted} disabled={isAccepted} onChange={accept} />
-            <span>{item.kind === "pdf" ? t("I have read this document and acknowledge it. (Accept {id})", { id: item.id }) : t("I have watched this video and acknowledge it. (Accept {id})", { id: item.id })}</span>
+            <input id={`accept-${item.id}`} type="checkbox" checked={isAccepted} disabled={isAccepted || !watched} onChange={accept} />
+            <span>{item.kind === "video" ? t("I have watched this video and acknowledge it. (Accept {id})", { id: item.id }) : t("I have read this document and acknowledge it. (Accept {id})", { id: item.id })}</span>
           </label>
           {isAccepted && <p className="mock-note">{t("Accepted on {date}", { date: fmtDate(accepted[item.id]) })}</p>}
         </article>

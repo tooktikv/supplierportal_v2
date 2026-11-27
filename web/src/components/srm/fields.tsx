@@ -1,13 +1,9 @@
 "use client";
 
 import type { ReactNode } from "react";
-import { kb } from "@/components/sample-requests/sample-utils";
-import { trackFile } from "@/lib/docs";
+import Select from "@/components/Select";
 import { useI18n } from "@/lib/i18n";
-import { usePortal } from "@/lib/store";
-import type { FileMeta } from "@/lib/types";
 
-const MAX_BYTES = 5 * 1024 * 1024;
 type Span = 1 | 2 | 3 | 4;
 
 /** Numbered form card, same structure as the registration sections. */
@@ -59,10 +55,7 @@ export function Input({ name, label, value, onChange, type = "text", options, pl
   const { t } = useI18n();
   const control =
     type === "select" ? (
-      <select className="field-control" id={name} value={value} disabled={disabled} onChange={(e) => onChange(e.target.value)}>
-        <option value="">{t(placeholder || "Select")}</option>
-        {options?.map((option) => <option key={option} value={option}>{t(option)}</option>)}
-      </select>
+      <Select id={name} value={value} disabled={disabled} clearable placeholder={t(placeholder || "Select")} options={(options ?? []).map((option) => ({ value: option, label: t(option) }))} onChange={onChange} />
     ) : type === "textarea" ? (
       <textarea className="field-control" id={name} rows={3} value={value} disabled={disabled} placeholder={placeholder ? t(placeholder) : undefined} onChange={(e) => onChange(e.target.value)} />
     ) : (
@@ -91,56 +84,7 @@ export function Radios<T extends string>({ name, label, options, value, onChange
   );
 }
 
-/** PDF-only upload card: up to `max` files, 5 MB each. */
-export function Upload({ name, label, files, max, onChange, span = 4, required, error, hint }: {
-  name: string; label: string; files: FileMeta[]; max: number; onChange: (files: FileMeta[]) => void; span?: Span; required?: boolean; error?: string; hint?: string;
-}) {
-  const { toast } = usePortal();
-  const { t } = useI18n();
-  const full = files.length >= max;
-  const add = (list: FileList | null) => {
-    if (!list?.length) return;
-    if (files.length + list.length > max) return toast(t(max > 1 ? "Upload up to {max} PDF files." : "Upload up to 1 PDF file.", { max }));
-    const picked: FileMeta[] = [];
-    for (const file of Array.from(list)) {
-      if (!/\.pdf$/i.test(file.name) || (file.type && file.type !== "application/pdf")) return toast(`${file.name}: ${t("only PDF files are accepted.")}`);
-      if (file.size > MAX_BYTES) return toast(`${file.name}: ${t("each file must be 5 MB or smaller.")}`);
-      picked.push(trackFile(file, "application/pdf"));
-    }
-    onChange([...files, ...picked]);
-  };
-  return (
-    <div className={`form-field reg-field reg-s${span} ${error ? "has-error" : ""}`} data-field={name}>
-      <div className={`doc-card ${files.length ? "done" : ""}`}>
-        <div className="doc-card-head">
-          <span className="doc-icon">▤</span>
-          <div>
-            <strong>{t(label)}{required && <span className="required"> *</span>}</strong>
-            <small>{hint ? t(hint) : max === 1 ? t("PDF · 1 file · max 5 MB") : t("PDF · up to {max} files · max 5 MB per file", { max })}</small>
-          </div>
-          <span className="doc-state">{files.length ? t("✓ Uploaded {n}/{max}", { n: files.length, max }) : required ? t("Not uploaded") : t("Optional")}</span>
-        </div>
-        <label className={`doc-drop ${full ? "full" : ""}`}>
-          <input type="file" accept=".pdf,application/pdf" multiple={max > 1} disabled={full} aria-label={t(label)} onChange={(e) => { add(e.target.files); e.target.value = ""; }} />
-          <span className="doc-drop-icon">↑</span>
-          <span><b>{full ? t("Maximum {max} files uploaded", { max }) : <>{t("Drag a file here or")} <u>{t("choose a file")}</u></>}</b></span>
-        </label>
-        {files.length > 0 && (
-          <div className="file-list">
-            {files.map((file, index) => (
-              <div className="file-row" key={file.uid || `${file.name}-${index}`}>
-                <span className="file-ico">PDF</span>
-                <span className="file-name">{file.name}<small>{kb(file.size)} KB</small></span>
-                <button type="button" aria-label={`${t("Remove")} ${file.name}`} onClick={() => onChange(files.filter((_, position) => position !== index))}>{t("Remove")}</button>
-              </div>
-            ))}
-          </div>
-        )}
-      </div>
-      <span className="form-error" role={error ? "alert" : undefined}>{error ? t(error) : error}</span>
-    </div>
-  );
-}
+export { default as Upload } from "@/components/FileUpload";
 
 /** Dashed full-width add action used between repeatable sets. */
 export function AddButton({ children, onClick }: { children: ReactNode; onClick: () => void }) {

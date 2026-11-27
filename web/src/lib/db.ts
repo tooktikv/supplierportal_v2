@@ -1,15 +1,24 @@
 /* eslint-disable @typescript-eslint/no-explicit-any -- records are JSON-like, as in the mock-up */
-import { createInitialDb, initial } from "./data";
+import { createInitialDb, initial, REG_IMPORTED_DATA } from "./data";
+import { DEMO_VENDOR_CODE } from "./demo";
 import { policyFields } from "./policy";
 import type { Db } from "./types";
 import { buyerRequestOf } from "./sample-request-flow";
 import { migrateSrmRecords, normalizeScope3 } from "./srm";
 import { migrateQsl } from "./qsl-slm-mock";
+import { restoreRegistrationDraft } from "./registration-draft";
 
 const DB_KEY = "northstar-supplier-portal-v1";
 
-/** Same migrations as the original mock-up so older saved data keeps working. */
+/** Saved portal data, with an unfinished registration restored from its own draft (it outlives a cleared session). */
 export function loadDb(): Db {
+  const db = loadSavedDb();
+  restoreRegistrationDraft(db);
+  return db;
+}
+
+/** Same migrations as the original mock-up so older saved data keeps working. */
+function loadSavedDb(): Db {
   try {
     const saved = localStorage.getItem(DB_KEY);
     if (!saved) return createInitialDb();
@@ -21,6 +30,8 @@ export function loadDb(): Db {
     parsed.profile.factories = parsed.profile.factories || clone(initial.profile.factories);
     parsed.profile.products = parsed.profile.products || clone(initial.profile.products);
     parsed.registration = parsed.registration || clone(initial.registration);
+    // Seed once, so the demo switch between legal entity and individual survives a reload.
+    if (parsed.registration.status !== "Submitted" && !parsed.registration.data?._imported) parsed.registration.data = { ...parsed.registration.data, ...REG_IMPORTED_DATA };
     parsed.onboarding = parsed.onboarding || clone(initial.onboarding);
     parsed.onboarding.tasks = parsed.onboarding.tasks || clone(initial.onboarding.tasks);
     parsed.onboarding.learningQuizAnswers = parsed.onboarding.learningQuizAnswers || {};
@@ -55,6 +66,11 @@ export function loadDb(): Db {
     }
     parsed.onboarding.riskAssessment = parsed.onboarding.riskAssessment || { answers: {} };
     parsed.onboarding.riskAssessment.answers = parsed.onboarding.riskAssessment.answers || {};
+    // Older saves submitted every area at once.
+    if (!parsed.onboarding.riskAssessment.submitted) {
+      const at = parsed.onboarding.riskAssessment.submittedAt;
+      parsed.onboarding.riskAssessment.submitted = at ? Object.fromEntries(Object.keys(parsed.onboarding.riskAssessment.answers).map((topic) => [topic, at])) : {};
+    }
     parsed.onboarding.tasks["sustainability-risk"] = parsed.onboarding.riskAssessment.submittedAt ? 1 : 0;
     parsed.onboarding.questionnaireAnswers = parsed.onboarding.questionnaireAnswers || {};
     if (parsed.onboarding.questionnaireVersion !== 2) {
@@ -75,6 +91,8 @@ export function loadDb(): Db {
     parsed.onboarding.announcement = parsed.onboarding.announcement || clone(initial.onboarding.announcement);
     parsed.onboarding.evaluation = parsed.onboarding.evaluation || clone(initial.onboarding.evaluation);
     parsed.onboarding.buyerInterest = parsed.onboarding.buyerInterest || clone(initial.onboarding.buyerInterest);
+    // Demo only: an interest recorded before Vendor Codes existed gets the sample code (the real code will come from Sourcing).
+    if (parsed.onboarding.buyerInterest.status === "Interested" && !parsed.onboarding.buyerInterest.vendorCode) parsed.onboarding.buyerInterest.vendorCode = DEMO_VENDOR_CODE;
     parsed.requests = parsed.requests.map(policyFields);
     parsed.srm = parsed.srm || clone(initial.srm);
     migrateSrmRecords(parsed.srm, initial.srm);

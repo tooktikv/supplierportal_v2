@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { todayIso } from "@/lib/docs";
 import {
@@ -25,7 +25,8 @@ import DemoRegistrationTools from "@/components/DemoRegistrationTools";
 import CocScreen from "./CocScreen";
 import RegAside from "./RegAside";
 import { focusFirstRegError, type RegFormApi } from "./RegField";
-import RegMap, { MAP_KEYS, pickMap, type MapSnap } from "./RegMap";
+import { REG_ADDRESS_KEYS } from "@/lib/location-check";
+import RegMap from "./RegMap";
 import RegReview from "./RegReview";
 import RegSection from "./RegSection";
 import { useRegUi } from "./useRegUi";
@@ -36,7 +37,6 @@ export default function RegistrationWizard() {
   const router = useRouter();
   const confirm = useConfirm();
   const ui = useRegUi();
-  const [mapSnap, setMapSnap] = useState<MapSnap>(() => pickMap(db.registration.data));
   const r = db.registration;
   const d = r.data;
 
@@ -69,7 +69,6 @@ export default function RegistrationWizard() {
       },
       blur: (k) => {
         ui.touch(id(k));
-        if (scope === "reg" && MAP_KEYS.includes(k)) setMapSnap(pickMap(data));
       },
       dateNative: (k, iso) => {
         const value = isoToRegDate(iso);
@@ -95,6 +94,21 @@ export default function RegistrationWizard() {
       },
     };
   };
+
+  const pickLocation = (lat: string, lng: string) => {
+    mutate((draft) => {
+      draft.registration.data.lat = lat;
+      draft.registration.data.lng = lng;
+    });
+    ui.touch("reg|lat");
+    ui.touch("reg|lng");
+  };
+
+  const saveLocationCheck = (key: string, error: string) =>
+    mutate((draft) => {
+      draft.registration.data.loc_key = key;
+      draft.registration.data.loc_err = error;
+    });
 
   const reportErrors = (message: string) => {
     ui.setShowAll(true);
@@ -145,7 +159,7 @@ export default function RegistrationWizard() {
   if (r.step === 1) {
     const form = formFor("reg");
     body = REG_STEP1.map((s, i) => (
-      <RegSection key={s.title} title={s.title} fields={s.fields} form={form} num={i + 1} id={`reg-sec-${i}`} hint={s.hint} after={s.map ? <RegMap id="reg-map" snap={mapSnap} /> : null} />
+      <RegSection key={s.title} title={s.title} fields={s.fields} form={form} num={i + 1} id={`reg-sec-${i}`} hint={s.hint} before={s.map ? (grid) => <RegMap id="reg-map" lat={d.lat} lng={d.lng} onPick={pickLocation} verify={{ data: d, keys: REG_ADDRESS_KEYS, onResult: saveLocationCheck }}>{grid}</RegMap> : undefined} />
     ));
   } else if (r.step === 2) {
     body = (

@@ -1,36 +1,45 @@
 "use client";
 
 import { Badge } from "@/components/ui";
-import { fmtDate } from "@/lib/docs";
 import { useI18n } from "@/lib/i18n";
-import { buyerInterested } from "@/lib/onboarding";
+import { buyerInterested, vendorCodeOf } from "@/lib/onboarding";
 import { usePortal } from "@/lib/store";
 
-const BUYER_INTEREST_STATUS = "Buyer interested";
+const REGISTERED_STATUS = "Registered vendor";
 
-/** Compact badge for places that are always on screen (sidebar, profile). */
-export function BuyerInterestBadge() {
+/** Compact badge plus Vendor Code for places that are always on screen (sidebar, profile). */
+export function BuyerInterestBadge({ showCode }: { showCode?: boolean }) {
   const { db } = usePortal();
-  return buyerInterested(db) ? <Badge status={BUYER_INTEREST_STATUS} /> : null;
+  const { t } = useI18n();
+  if (!buyerInterested(db)) return null;
+  const code = vendorCodeOf(db);
+  return (
+    <>
+      <Badge status={REGISTERED_STATUS} />
+      {showCode && code && <small className="vendor-code-line">{t("Vendor Code")} <b>{code}</b></small>}
+    </>
+  );
 }
 
-/** Highlight shown at the top of the first page once a Buyer has marked this supplier as interesting. */
+/** Shown at the top of the first page once the Sourcing team has registered this supplier as a CPF vendor. */
 export function BuyerInterestBanner() {
   const { db } = usePortal();
   const { t } = useI18n();
   if (!buyerInterested(db)) return null;
-  const { buyer, at } = db.onboarding.buyerInterest;
+  const code = vendorCodeOf(db);
   return (
     <div className="card interest-banner" role="status">
-      <span className="interest-icon" aria-hidden="true">★</span>
+      <span className="interest-icon" aria-hidden="true">✓</span>
       <div>
-        <strong>{t("You have received a Buyer’s interest")}</strong>
-        <p>
-          {t("{buyer} is interested in your company. Keep your profile and documents up to date while the Buyer follows up.", { buyer: buyer || t("A Buyer") })}
-          {at ? ` · ${fmtDate(at)}` : ""}
-        </p>
+        <strong>{t("You are now registered as a CPF vendor")}</strong>
+        <p>{t("Your company has been registered as a vendor with CPF and your Vendor Code has been issued.")}</p>
       </div>
-      <Badge status={BUYER_INTEREST_STATUS} />
+      {code && (
+        <div className="vendor-code-box">
+          <small>{t("Vendor Code")}</small>
+          <strong>{code}</strong>
+        </div>
+      )}
     </div>
   );
 }

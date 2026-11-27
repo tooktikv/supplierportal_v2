@@ -10,6 +10,14 @@ npm install
 npm run dev      # http://localhost:3000
 ```
 
+The location map in registration uses Google Maps. Create `web/.env.local` (git-ignored) with a browser key that has the **Maps JavaScript API** and **Geocoding API** enabled, then restart `npm run dev`:
+
+```
+NEXT_PUBLIC_GOOGLE_MAPS_API_KEY=your-key
+```
+
+Without it the map shows a "not configured" message and coordinates can still be typed.
+
 ## Supplier-facing features
 
 - Supplier onboarding landing page with progress stages and task actions

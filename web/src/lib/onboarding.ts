@@ -58,21 +58,21 @@ export const onboardingTasks: OnboardingTask[] = [
     group: THAI_LABOR_GROUP,
   },
   {
-    id: "thai-labor-commitment",
-    title: "หนังสือแสดงความมุ่งมั่นของผู้ส่งมอบหรือผู้รับเหมาช่วง (F-TLS-02)",
-    category: "Form",
-    required: 1,
-    description: "Read the commitment letter, accept it, then sign it with AXONS Sign or download it, sign by hand and upload the PDF.",
-    icon: "✎",
-    group: THAI_LABOR_GROUP,
-  },
-  {
     id: "thai-labor-assessment",
     title: "แบบประเมินผู้ส่งมอบ/ผู้รับเหมาช่วง ตามมาตรฐานแรงงานไทย มรท.8001 : 2563 (F-TLS-01)",
     category: "Self-assessment",
     required: 1,
     description: "Enter your workforce details and complete the 21-item self-assessment. The score and result are calculated by the system.",
     icon: "☑",
+    group: THAI_LABOR_GROUP,
+  },
+  {
+    id: "thai-labor-commitment",
+    title: "หนังสือแสดงความมุ่งมั่นของผู้ส่งมอบหรือผู้รับเหมาช่วง (F-TLS-02)",
+    category: "Form",
+    required: 1,
+    description: "Read the commitment letter, accept it, then sign it with AXONS Sign or download it, sign by hand and upload the PDF.",
+    icon: "✎",
     group: THAI_LABOR_GROUP,
   },
 ];
@@ -111,12 +111,17 @@ export function riskAssessmentMessage(db: Db) {
     : "Your Inherent Risk is not rated High in any area, so no topic assessment is required.";
 }
 
+/** Sustainable sourcing & supplier selection tasks open only after procurement / sourcing has marked the supplier as interesting. */
+export const awaitingBuyerInterest = (db: Db, id: string) =>
+  registrationDone(db) && !buyerInterested(db) && onboardingTasks.find((t) => t.id === id)?.group === SOURCING_GROUP;
+
 export function taskBlockedMessage(db: Db, id: string) {
   if (!registrationDone(db)) return "Complete supplier registration first.";
-  if (id === "thai-labor-commitment" && taskCount(db, "thai-labor-standard") < 5)
+  if (awaitingBuyerInterest(db, id)) return "Opens once the procurement or sourcing team has expressed interest in your company.";
+  if (id === "thai-labor-assessment" && taskCount(db, "thai-labor-standard") < 5)
     return "Complete Step 1 · TLS e-Learning (all 5 items) first.";
-  if (id === "thai-labor-assessment" && (taskCount(db, "thai-labor-standard") < 5 || taskCount(db, "thai-labor-commitment") < 1))
-    return "Complete Step 1 · TLS e-Learning and Step 2 · commitment letter (F-TLS-02) first.";
+  if (id === "thai-labor-commitment" && (taskCount(db, "thai-labor-standard") < 5 || taskCount(db, "thai-labor-assessment") < 1))
+    return "Complete Step 1 · TLS e-Learning and Step 2 · self-assessment (F-TLS-01) first.";
   if (id === "sustainability-risk") {
     if (riskAssessmentState(db) !== "required") return riskAssessmentMessage(db);
     if (taskCount(db, "sourcing-policy") < 3) return "Complete Step 1 · Sustainable Sourcing Policy (all 3 activities) first.";
@@ -134,6 +139,8 @@ export const requiredOnboardingTasks = (db: Db) =>
 export const allTasksComplete = (db: Db) =>
   requiredOnboardingTasks(db).every((task) => taskCount(db, task.id) >= task.required);
 
+/** Vendor Code issued by CPF once the Sourcing team registers the supplier; empty until then. */
+export const vendorCodeOf = (db: Db): string => (buyerInterested(db) ? String(db.onboarding.buyerInterest?.vendorCode || "") : "");
 export const buyerInterested = (db: Db) => registrationDone(db) && db.onboarding.buyerInterest?.status === "Interested";
 
 export function onboardingStages(db: Db) {
@@ -141,7 +148,6 @@ export function onboardingStages(db: Db) {
   const reviewed = registered && db.onboarding.procurementReview.status === "Completed";
   const tasksDone = registered && allTasksComplete(db);
   const announced = tasksDone && db.onboarding.announcement.status === "Completed";
-  const required = requiredOnboardingTasks(db);
   return [
     {
       title: "Supplier registration",
@@ -160,9 +166,8 @@ export function onboardingStages(db: Db) {
     {
       title: "Your tasks",
       description: registered
-        ? "{done} of {total} activities completed"
+        ? "Activities required during supplier pre-screening."
         : "Unlocks after your registration is submitted",
-      vars: { done: required.reduce((sum, t) => sum + taskCount(db, t.id), 0), total: required.reduce((sum, t) => sum + t.required, 0) },
       status: tasksDone ? "Completed" : registered ? "In Progress" : "Not Started",
     },
     {
