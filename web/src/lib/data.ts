@@ -1,5 +1,5 @@
 // Seed data carried over from the original HTML mock-up. Fictional records only.
-import type { Db, Lesson, Question, QuestionnaireItem, RequestRec } from "./types";
+import type { Db, Question, QuestionnaireItem, RequestRec } from "./types";
 import { CATEGORIES, policyFields } from "./policy";
 import { buyerRequestOf } from "./sample-request-flow";
 import { initialSrm } from "./srm";
@@ -44,39 +44,6 @@ const initialRequests: RequestRec[] = [
     { id:"SR-2026-0112", name:"Reusable Office Organizer", code:"OFF-ORG-12", category:"Office Supplies", type:"Digital", status:"Approved", outcome:"Approved", decisionDate:"2026-10-08", created:"2026-09-19", updated:"2026-10-08", quantity:"", unit:"pieces", description:"Recycled polypropylene desk organizer.", address:"", recipient:"", deliveryDate:"", instructions:"", files:[{name:"organizer-spec.pdf",size:740000,type:"application/pdf"}], feedback:"Category is sample-exempt; digital product specifications received.", requiredCorrections:"", history:[["Draft Created","2026-09-18T09:00:00"],["Request Submitted","2026-09-19T11:00:00"],["Evaluation Completed — Approved","2026-10-08T15:00:00"]] },
     { id:"SR-2026-0106", name:"Protective Face Shield", code:"PPE-FS-90", category:"Safety Equipment", type:"Digital", status:"Rejected", outcome:"Rejected", decisionDate:"2026-09-29", created:"2026-09-15", updated:"2026-09-29", quantity:"", unit:"pieces", description:"Reusable polycarbonate protective face shield.", address:"", recipient:"", deliveryDate:"", instructions:"", files:[], feedback:"Submitted product does not meet the minimum impact resistance requirement.", requiredCorrections:"", history:[["Draft Created","2026-09-14T09:00:00"],["Request Submitted","2026-09-15T11:00:00"],["Evaluation Started","2026-09-22T10:00:00"],["Evaluation Completed — Rejected","2026-09-29T15:00:00"]] },
     { id:"SR-2026-0101", name:"Chemical-Resistant Apron", code:"PPE-APR-42", category:"Safety Equipment", type:"Both", status:"Resubmission Required", created:"2026-09-08", updated:"2026-10-18", quantity:"2", unit:"pieces", description:"Reusable chemical-resistant work apron.", address:"2400 Harbor Way, Suite 100, Portland, OR", recipient:"Receiving Desk", deliveryDate:"2026-10-30", instructions:"", files:[{name:"apron-product-sheet.pdf",size:680000,type:"application/pdf"}], feedback:"Please revise the material thickness and provide an updated chemical resistance certificate.", requiredCorrections:"Confirm thickness in millimeters and attach a current chemical resistance certificate.", revisions:[{date:"2026-10-12T10:30:00",comments:"Uploaded the updated product sheet for review.",files:[{name:"apron-product-sheet.pdf",size:680000,type:"application/pdf"}]}], history:[["Draft Created","2026-09-07T10:00:00"],["Request Submitted","2026-09-08T11:00:00"],["Evaluation Started","2026-10-01T09:00:00"],["Revision submitted","2026-10-12T10:30:00"],["Resubmission Required","2026-10-18T13:00:00"]] }
-  ];
-
-export const learningLessons: Lesson[] = [
-    {
-      id:"responsible-sourcing",title:"Responsible sourcing fundamentals",duration:"5 min",
-      summary:"Responsible sourcing considers more than price and delivery. Buyers and suppliers can use clear expectations, risk-based checks, and ongoing communication to improve social, environmental, and business outcomes across the supply chain.",
-      points:["Understand the sustainability requirements relevant to the product and its supply chain.","Use fair, transparent criteria and communicate requirements before work begins.","Treat supplier review as an opportunity to identify risks and improve, not just a one-time form."],
-      questions:[
-        {text:"A buyer asks for a sustainability document that your company does not yet have. What is the best first response?",options:["Create a document showing full compliance even if it is not verified.","Explain your current practice honestly, identify the gap, and agree a realistic next step.","Ignore the request until the buyer sends a contract."],answer:1,explanation:"Accurate disclosure and a practical improvement plan support transparency and continuous improvement."},
-        {text:"What is a useful way to include sustainability in a purchasing decision?",options:["Consider relevant lifecycle, worker, environmental, and business risks alongside cost and quality.","Use the lowest quoted price as the only decision factor.","Ask only whether the supplier has a sustainability certificate."],answer:0,explanation:"Sustainable procurement considers relevant impacts and risks alongside conventional commercial criteria."},
-        {text:"Why should supplier requirements be explained early?",options:["So suppliers can understand expectations and plan to meet them.","So the buyer can change requirements without notice.","So the supplier can avoid keeping records."],answer:0,explanation:"Clear, early communication helps both parties understand requirements and plan implementation."}
-      ]
-    },
-    {
-      id:"people-planet",title:"People, labor, health and the environment",duration:"6 min",
-      summary:"Responsible business practices respect human rights and labor, provide safe working conditions, and manage environmental impacts such as energy, water, emissions, materials, and waste.",
-      points:["Do not use child labor, forced labor, threats, or recruitment practices that restrict worker freedom.","Provide safe work, fair treatment, and a way for workers to raise concerns without retaliation.","Identify significant environmental impacts and maintain proportionate controls and records."],
-      questions:[
-        {text:"A worker reports a safety hazard but fears punishment for speaking up. What is the responsible response?",options:["Ignore it unless an injury occurs.","Provide a safe reporting channel, address the hazard, and prohibit retaliation.","Ask the worker to resolve the issue privately."],answer:1,explanation:"Workers need accessible ways to raise concerns, and retaliation risks should be addressed."},
-        {text:"Which practice is a warning sign of forced labor risk?",options:["Workers can leave employment according to lawful notice terms.","Workers surrender identity documents and cannot freely leave the workplace.","Workers receive written information about working hours."],answer:1,explanation:"Retaining identity documents or restricting freedom of movement can indicate forced labor risk."},
-        {text:"A small supplier is starting to manage environmental impacts. What is a sensible first step?",options:["Identify key impacts such as energy, water, materials, and waste, then track practical measures.","Claim zero environmental impact without collecting information.","Wait until every impact can be measured perfectly."],answer:0,explanation:"Start by identifying significant impacts and collecting practical baseline information for improvement."}
-      ]
-    },
-    {
-      id:"ethics-integrity",title:"Ethics, integrity and supply-chain responsibility",duration:"5 min",
-      summary:"Ethical business means preventing bribery and conflicts of interest, protecting confidential information, keeping accurate records, and encouraging responsible practices in your own supply chain.",
-      points:["Never offer or accept improper payments, gifts, or favors to influence a business decision.","Disclose potential conflicts and protect customer and employee information.","Set clear expectations for subcontractors and address concerns through appropriate channels."],
-      questions:[
-        {text:"A buyer requests a personal payment to speed up supplier approval. What should your company do?",options:["Pay it and record it as a normal business expense.","Refuse, preserve relevant records, and report the request through an appropriate channel.","Ask another employee to make the payment instead."],answer:1,explanation:"Improper payments should be refused and reported; accurate records help support a proper review."},
-        {text:"An employee has a close family relationship with a person evaluating your bid. What is the best action?",options:["Disclose the potential conflict through the appropriate process.","Keep it private unless the bid is awarded.","Offer the evaluator a gift to avoid misunderstandings."],answer:0,explanation:"Early disclosure allows the organization to assess and manage a potential conflict transparently."},
-        {text:"What is a practical way to extend responsible sourcing expectations to subcontractors?",options:["Communicate relevant requirements, understand key risks, and follow up proportionately.","Assume all subcontractors follow the same practices automatically.","Pass all risk to subcontractors and stop monitoring."],answer:0,explanation:"Clear expectations and proportionate engagement help identify and address supply-chain risks."}
-      ]
-    }
   ];
 
 export const learningQuestions: Question[] = [

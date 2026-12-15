@@ -370,7 +370,6 @@ export const REGISTRATION_MESSAGES: [string, string][] = [
   ["Please confirm this statement", "โปรดยืนยันข้อความนี้"],
   ["PNG or JPG", "PNG หรือ JPG"],
   // Company & contact fields
-  ["Use the same details as the system user", "ใช้ข้อมูลเดียวกับผู้ใช้งานระบบ"],
   ["Title", "คำนำหน้า"],
   ["Select title", "เลือกคำนำหน้า"],
   ["First name (Thai)", "ชื่อ (ไทย)"],
@@ -391,7 +390,6 @@ export const REGISTRATION_MESSAGES: [string, string][] = [
   ["Enter phone number", "ระบุเบอร์โทรศัพท์"],
   ["Same information as the contact person", "ข้อมูลเดียวกับผู้ติดต่อ"],
   ["Telephone number (optional)", "เบอร์โทรศัพท์ (ไม่บังคับ)"],
-  ["Enter phone number, e.g. 02xxxxxxx", "ระบุเบอร์โทรศัพท์ เช่น 02xxxxxxx"],
   ["Mobile number", "เบอร์มือถือ"],
   ["Select the country code, then enter the number without the leading 0", "เลือกรหัสประเทศ แล้วกรอกเบอร์โดยไม่ต้องใส่ 0 นำหน้า"],
   ["e.g. 02xxxxxxx", "เช่น 02xxxxxxx"],
@@ -501,9 +499,7 @@ export const REGISTRATION_MESSAGES: [string, string][] = [
   ["Remove product category", "ลบกลุ่มสินค้า"],
   ["＋ Add product category", "＋ เพิ่มกลุ่มสินค้า"],
   // Site form
-  ["Enter manufacturing site name", "ระบุชื่อโรงงานผู้ผลิตสินค้า"],
   ["Enter address", "ระบุที่อยู่"],
-  ["Manufacturing site location", "สถานที่ตั้งโรงงานผู้ผลิตสินค้า"],
   ["Business premises", "สถานประกอบการ"],
   // Review / wizard
   ["Confirmed", "ยืนยันแล้ว"],
@@ -525,7 +521,6 @@ export const REGISTRATION_MESSAGES: [string, string][] = [
   ["The coordinates do not match the address: the pin is about {km} km from the address entered, and must be within {max} km", "พิกัดไม่ตรงกับที่อยู่: พิกัดห่างจากที่อยู่ที่ระบุประมาณ {km} กม. ต้องไม่เกิน {max} กม."],
   ["Checking the coordinates against the address, please wait", "กำลังตรวจสอบพิกัดกับที่อยู่ กรุณารอสักครู่"],
   ["Could not load Google Maps. Check the API key and your connection.", "โหลด Google Maps ไม่สำเร็จ กรุณาตรวจสอบ API key และการเชื่อมต่อ"],
-  ["Google Maps API key (NEXT_PUBLIC_GOOGLE_MAPS_API_KEY) is not configured · you can still enter latitude/longitude manually", "ยังไม่ได้ตั้งค่า Google Maps API key (NEXT_PUBLIC_GOOGLE_MAPS_API_KEY) · ยังกรอกละติจูด/ลองจิจูดเองได้"],
   ["Google rejected this API key. Check that the Maps JavaScript API is enabled and this domain is allowed.", "Google ไม่อนุญาต API key นี้ กรุณาตรวจสอบว่าเปิด Maps JavaScript API และอนุญาตโดเมนนี้แล้ว"],
   ["Map type", "รูปแบบแผนที่"],
   ["Map", "แผนที่"],
@@ -536,11 +531,7 @@ export const REGISTRATION_MESSAGES: [string, string][] = [
   ["The map mock-up only finds sample places, e.g.", "แผนที่จำลองค้นหาได้เฉพาะตัวอย่าง เช่น"],
   ["Search failed, please try again", "ค้นหาไม่สำเร็จ กรุณาลองใหม่"],
   // Site modal
-  ["Factory added.", "เพิ่มข้อมูลโรงงานเรียบร้อยแล้ว"],
   ["Close", "ปิด"],
-  ["Manufacturing site address", "ที่อยู่โรงงานผู้ผลิตสินค้า"],
-  ["Manufacturing site location coordinates", "พิกัดที่ตั้งโรงงานผู้ผลิตสินค้า"],
-  ["Please specify the location of your manufacturing site", "กรุณาระบุตำแหน่งที่ตั้งโรงงานผู้ผลิตสินค้าของคุณ"],
   ["Save", "บันทึก"],
   // Code of conduct
   ["Please accept the CoC and T&D", "กรุณายอมรับ CoC และ T&D"],
@@ -584,7 +575,6 @@ export const REGISTRATION_MESSAGES: [string, string][] = [
   ["Site contact mobile number", "เบอร์มือถือผู้ติดต่อ"],
   ["Site details", "ข้อมูลสถานที่"],
   ["Site location coordinates", "พิกัดที่ตั้งสถานที่"],
-  ["Please specify the location of your site", "กรุณาระบุตำแหน่งที่ตั้งสถานที่ของคุณ"],
   ["Site added.", "เพิ่มข้อมูลสถานที่เรียบร้อยแล้ว"],
   // Create/edit dialogs: extra validation
   ["This email is already used by another contact.", "อีเมลนี้ถูกใช้โดยผู้ติดต่อคนอื่นแล้ว"],

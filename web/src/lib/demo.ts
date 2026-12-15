@@ -105,6 +105,13 @@ export function fillDemoRisk(db: Db) {
   }
 }
 
+/** Answers every High-risk topic wrongly, so the area stays High and SQM creates a CAR. */
+export function fillDemoRiskFail(db: Db) {
+  for (const topic of highRiskTopics(db)) {
+    db.onboarding.riskAssessment.answers[topic] = Object.fromEntries(RISK_QUESTIONS[topic].map((item, index) => [index, (item.answer + 1) % 3]));
+  }
+}
+
 // Stand-ins for the Sourcing-side system (SLM), which is not built yet.
 const today = () => new Date().toISOString().slice(0, 10);
 

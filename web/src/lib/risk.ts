@@ -1,4 +1,6 @@
 // Prototype content: the real scoring rules and quiz bank were not provided, so these are illustrative.
+import type { CarStage } from "@/lib/types";
+
 export type RiskLevel = "Low" | "Medium" | "High";
 
 interface Text { en: string; th: string }
@@ -98,6 +100,42 @@ export type RiskAnswers = Record<string, Record<number, number>>;
 
 export const topicAnswered = (topic: string, answers: RiskAnswers) =>
   RISK_QUESTIONS[topic].every((_, index) => Number.isInteger(answers[topic]?.[index]));
+
+/*
+ * Sustainability risk assessment: end-to-end behaviour
+ *
+ * 1. Inherent Risk per area is calculated in the portal from the customer's criteria sheet
+ *    (mocked here by INHERENT_BY_CATEGORY). Only areas rated High need a questionnaire.
+ * 2. The supplier submits the questionnaire per area. The portal scores it again (topicScore).
+ *    - Level drops below High -> the area passes, nothing else to do.
+ *    - Level is still High    -> the result is sent to SQM, which auto-creates a CAR.
+ * 3. The supplier answers the CAP inside SQM (the portal only links out, see sqmCarUrl).
+ * 4. SQM sends the stage back to the Supplier Portal and to SLM on every change (CAP submitted,
+ *    revision required, closed), so both badges always reflect SQM. A submitted CAP waits for the
+ *    customer's review in SQM.
+ *
+ * Mock only: SQM and SLM are simulated in the portal; the real calls are the "create CAR" request
+ * on submit and a callback/webhook that updates the CAR stage.
+ */
+
+export const CAR_STAGES: CarStage[] = ["CAR Issued", "CAP Submitted", "CAP Revision Required", "CAR Closed"];
+
+/** What the supplier should do at each stage; shown under the stage badge. */
+export const CAR_STAGE_HINT: Record<CarStage, string> = {
+  "CAR Issued": "Fill in the CAP in SQM.",
+  "CAP Submitted": "CAP sent. Waiting for the customer to review it.",
+  "CAP Revision Required": "The reviewer asked for changes. Update the CAP in SQM.",
+  "CAR Closed": "CAP accepted. No further action.",
+};
+
+/** The supplier still has to act in SQM at these stages, so the link is shown as the primary action. */
+export const carNeedsSupplierAction = (stage: CarStage) => stage === "CAR Issued" || stage === "CAP Revision Required";
+
+/** Mock SQM deep link to the CAR; the real base URL comes from configuration. */
+export const sqmCarUrl = (carNo: string) => `https://sqm.example.com/car/${encodeURIComponent(carNo)}`;
+
+/** Mock of the CAR number SQM returns when it auto-creates a CAR. */
+export const newCarNo = (existing: number, now = new Date()) => `CAR-${now.getFullYear()}-${String(existing + 1).padStart(4, "0")}`;
 
 export function topicScore(topic: string, answers: RiskAnswers) {
   const questions = RISK_QUESTIONS[topic];

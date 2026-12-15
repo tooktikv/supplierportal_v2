@@ -3,7 +3,7 @@ import type { Db } from "./types";
 type Registration = Db["registration"];
 
 /** What is kept for an unfinished registration: everything the supplier typed, and where they were. */
-export interface RegistrationDraft {
+interface RegistrationDraft {
   savedAt: string;
   step: number;
   cocAccepted: boolean;
@@ -12,23 +12,13 @@ export interface RegistrationDraft {
   categories: Registration["categories"];
 }
 
-/**
- * Where drafts live. The prototype keeps them in the browser; a real backend only has to provide these three calls
- * (for example PUT/GET/DELETE of the draft for the signed-in supplier) and pass it to setDraftStorage.
- */
-export interface DraftStorage {
-  load: () => RegistrationDraft | null;
-  save: (draft: RegistrationDraft) => boolean;
-  remove: () => boolean;
-}
-
 const DRAFT_KEY = "northstar-registration-draft-v1";
 /** A draft nobody came back to is dropped after this long. */
-export const DRAFT_MAX_AGE_DAYS = 30;
+const DRAFT_MAX_AGE_DAYS = 30;
 
 /** Own key, separate from the portal db, so the draft survives when the portal data is cleared or the session ends. */
-const browserStorage: DraftStorage = {
-  load() {
+const storage = {
+  load(): RegistrationDraft | null {
     try {
       const raw = localStorage.getItem(DRAFT_KEY);
       return raw ? (JSON.parse(raw) as RegistrationDraft) : null;
@@ -36,7 +26,7 @@ const browserStorage: DraftStorage = {
       return null;
     }
   },
-  save(draft) {
+  save(draft: RegistrationDraft) {
     try {
       localStorage.setItem(DRAFT_KEY, JSON.stringify(draft));
       return true;
@@ -54,12 +44,6 @@ const browserStorage: DraftStorage = {
     }
   },
 };
-
-let storage: DraftStorage = browserStorage;
-
-export function setDraftStorage(next: DraftStorage) {
-  storage = next;
-}
 
 // Verification results are derived from the pin and the address, so they are recomputed after a restore.
 const TRANSIENT_KEYS = ["loc_key", "loc_err"];

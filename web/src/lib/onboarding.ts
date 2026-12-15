@@ -112,7 +112,7 @@ export function riskAssessmentMessage(db: Db) {
 }
 
 /** Sustainable sourcing & supplier selection tasks open only after procurement / sourcing has marked the supplier as interesting. */
-export const awaitingBuyerInterest = (db: Db, id: string) =>
+const awaitingBuyerInterest = (db: Db, id: string) =>
   registrationDone(db) && !buyerInterested(db) && onboardingTasks.find((t) => t.id === id)?.group === SOURCING_GROUP;
 
 export function taskBlockedMessage(db: Db, id: string) {

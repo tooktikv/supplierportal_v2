@@ -1,6 +1,18 @@
 /* eslint-disable @typescript-eslint/no-explicit-any -- records are JSON-like, as in the mock-up */
 // Loose domain types: the mock-up stores JSON-like records, so a few index signatures are kept on purpose.
 
+/** Stage of a CAR/CAP in SQM; SQM owns the stage and pushes every change back to the Supplier Portal. */
+export type CarStage = "CAR Issued" | "CAP Submitted" | "CAP Revision Required" | "CAR Closed";
+
+/** Mirror of a CAR held in SQM (Supplier Quality Management). */
+interface CarRecord {
+  carNo: string;
+  stage: CarStage;
+  createdAt: string;
+  /** Last time SQM sent a stage change back to the portal. */
+  updatedAt: string;
+}
+
 export interface FileMeta {
   name: string;
   size?: number;
@@ -46,15 +58,6 @@ export interface DocRecord {
   history?: any[];
 }
 
-export interface Lesson {
-  id: string;
-  title: string;
-  duration: string;
-  summary: string;
-  points: string[];
-  questions: { text: string; options: string[]; answer: number; explanation: string }[];
-}
-
 export interface Question {
   text: string;
   options: string[];
@@ -92,11 +95,19 @@ export interface Db {
   };
   onboarding: Record<string, any> & {
     tasks: Record<string, number>;
-    riskAssessment: { answers: Record<string, Record<number, number>>; submittedAt?: string; /** Time each High-rated area was submitted; an area is locked once it is here. */ submitted?: Record<string, string> };
+    riskAssessment: {
+      answers: Record<string, Record<number, number>>;
+      submittedAt?: string;
+      /** Time each High-rated area was submitted; an area is locked once it is here. */
+      submitted?: Record<string, string>;
+      /** CAR auto-created in SQM for each area that is still High after the assessment (keyed by topic). */
+      car?: Record<string, CarRecord>;
+    };
     questionnaireAnswers: Record<string, any>;
     learningFlow: Record<string, any>;
   };
   documents: DocRecord[];
   srm: import("./srm").SrmState;
+  cpfSrmGrant?: { supplierId: string };
   qsl: import("./qsl").QslState;
 }

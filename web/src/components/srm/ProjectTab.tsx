@@ -1,8 +1,10 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Badge } from "@/components/ui";
 import { todayIso } from "@/lib/docs";
+import { submitSrmProject } from "@/lib/submit-srm-project";
+import { useSrmSlmDemo } from "@/lib/use-srm-slm-demo";
 import { usePortal } from "@/lib/store";
 import { useConfirm } from "@/components/ConfirmDialog";
 import DemoFill from "@/components/DemoFill";
@@ -15,7 +17,11 @@ const PROGRESS = ["Not Start", "In progress", "Implement"];
 
 export default function ProjectTab() {
   const { db, mutate, toast } = usePortal();
-  const { t } = useI18n();
+  const { t, lang } = useI18n();
+  const remote = useSrmSlmDemo(db.profile.id);
+  const slm = process.env.NODE_ENV === "development" && window.location.hostname === "localhost" && db.profile.id === "SUP-20481";
+  const inFlight = useRef(false);
+  const [submitting, setSubmitting] = useState(false);
   const confirm = useConfirm();
   const [editingId, setEditingId] = useState<string | null>(null);
   const [errors, setErrors] = useState<Record<string, string>>({});
@@ -47,17 +53,27 @@ export default function ProjectTab() {
   };
 
   const submit = async () => {
-    if (!project) return;
-    const next = projectErrors(project);
+    if (!project || inFlight.current) return;
+    const next = projectErrors(project, !slm);
     setErrors(next);
     if (Object.keys(next).length) return toast("Complete the highlighted fields before submitting.");
-    if (!(await confirm({ message: "Submit this project?", confirmLabel: "Submit" }))) return;
-    mutate((d) => {
-      const current = d.srm.projects.find((item) => item.id === project.id);
-      if (current) Object.assign(current, { status: "Submitted", updated: todayIso() });
-    });
-    toast("Project submitted.");
-    setEditingId(null);
+    inFlight.current = true;
+    setSubmitting(true);
+    try {
+      if (!(await confirm({ message: "Submit this project?", confirmLabel: "Submit" }))) return;
+      if (slm) await submitSrmProject(db.profile.id, project);
+      mutate((d) => {
+        const current = d.srm.projects.find((item) => item.id === project.id);
+        if (current) Object.assign(current, { status: "Submitted", updated: todayIso() });
+      });
+      toast(slm ? (lang === "th" ? "ส่งโครงการให้ Sourcing แล้ว" : "Project sent to Sourcing.") : "Project submitted.");
+      setEditingId(null);
+    } catch (err) {
+      toast(err instanceof Error ? err.message : "Unable to send the project to Sourcing.");
+    } finally {
+      inFlight.current = false;
+      setSubmitting(false);
+    }
   };
 
   if (!project) {
@@ -80,11 +96,15 @@ export default function ProjectTab() {
                   <td>{dmy(item.startDate)} → {dmy(item.endDate)}</td>
                   <td>{item.progress ? t(item.progress) : "—"}<small>{t("Update {month}", { month: my(item.updateMonth) })}</small></td>
                   <td>{dmy(item.updated)}</td>
-                  <td><Badge status={item.status} /></td>
+                  <td>{item.status === "Submitted" && remote?.projectStatuses?.[item.id] ? (
+                    <span className="status green">{lang === "th" ? "Sourcing รับทราบแล้ว" : "Acknowledged by Sourcing"}</span>
+                  ) : <Badge status={item.status} />}</td>
                   <td>
                     <div className="row-actions">
+                      {slm && item.status === "Submitted" ? <small>{item.id}</small> : <>
                       <button className="button small" onClick={() => { setErrors({}); setEditingId(item.id); }}>{t("Edit")}</button>
                       <button className="button small subtle danger" onClick={() => remove(item)}>{t("Delete")}</button>
+                      </>}
                     </div>
                   </td>
                 </tr>
@@ -125,16 +145,16 @@ export default function ProjectTab() {
         <Input {...field("endDate")} label="End Date" type="date" span={1} required />
         <Upload name="files" label="Attach file" files={project.files} max={3} required error={errors.files} hint="PDF · at least 1, up to 3 files · max 5 MB per file" onChange={(files) => update((draft) => void (draft.files = files))} />
       </Section>
-      <Section num={2} title="Progress update" hint="Progress affects the SRM score calculation.">
+      {!slm && <Section num={2} title="Progress update" hint="Progress affects the SRM score calculation.">
         <Input {...field("updateMonth")} label="Update Month" type="month" required />
         <Input name="project-progress" label="Progress" type="select" options={PROGRESS} value={project.progress} required error={errors.progress} placeholder="Choose progress"
           onChange={(value) => update((draft) => void (draft.progress = value as SrmProject["progress"]))} />
         <Upload name="progressFiles" label="Attach file" files={project.progressFiles} max={3} onChange={(files) => update((draft) => void (draft.progressFiles = files))} />
         <Input {...field("details")} label="Details" type="textarea" hint="Optional · max 5000 characters" />
-      </Section>
+      </Section>}
       <Footer note={t("End date is prefilled as start date + 2 years and can be edited.")}>
         <button className="button" onClick={() => setEditingId(null)}>{t("Back to projects")}</button>
-        <button className="button primary" onClick={submit}>{t("Submit project")}</button>
+        <button className="button primary" onClick={submit} disabled={submitting}>{t("Submit project")}</button>
       </Footer>
     </div>
   );

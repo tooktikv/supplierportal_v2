@@ -29,7 +29,7 @@ const coord = (v: unknown, limit: number) => {
 type Address = Record<keyof AddressKeys, string>;
 
 /** The pin must lie within this distance of the address entered in the form. */
-export const MAX_DISTANCE_KM = 1;
+const MAX_DISTANCE_KM = 1;
 
 function target(d: Data, keys: AddressKeys) {
   const lat = coord(d.lat, 90);

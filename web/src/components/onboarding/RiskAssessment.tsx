@@ -5,13 +5,15 @@ import { useRouter } from "next/navigation";
 import DemoFill from "@/components/DemoFill";
 import { useConfirm } from "@/components/ConfirmDialog";
 import { Section } from "@/components/srm/fields";
-import { Badge } from "@/components/ui";
-import { fillDemoRisk } from "@/lib/demo";
+import { Badge, ExternalLinkIcon } from "@/components/ui";
+import { fillDemoRisk, fillDemoRiskFail } from "@/lib/demo";
 import { useI18n } from "@/lib/i18n";
 import { highRiskTopics, riskAssessmentMessage, riskAssessmentState, riskTopics, taskCount } from "@/lib/onboarding";
-import { inherentRisk, RISK_QUESTIONS, topicAnswered, topicScore } from "@/lib/risk";
+import { CAR_STAGE_HINT, CAR_STAGES, carNeedsSupplierAction, inherentRisk, newCarNo, RISK_QUESTIONS, sqmCarUrl, topicAnswered, topicScore } from "@/lib/risk";
 import { routes } from "@/lib/routes";
 import { usePortal } from "@/lib/store";
+import type { CarStage } from "@/lib/types";
+
 
 export default function RiskAssessment() {
   const { db, mutate, toast } = usePortal();
@@ -52,6 +54,12 @@ export default function RiskAssessment() {
     mutate((d) => {
       const ra = d.onboarding.riskAssessment;
       ra.submitted = { ...ra.submitted, [topic]: now };
+      // Still High after scoring: send the result to SQM, which auto-creates the CAR the supplier answers there.
+      if (topicScore(topic, ra.answers).level === "High") {
+        const car = ra.car ?? {};
+        car[topic] = { carNo: newCarNo(Object.keys(car).length), stage: "CAR Issued", createdAt: now, updatedAt: now };
+        ra.car = car;
+      }
       if (finished) {
         ra.submittedAt = now;
         d.onboarding.tasks["sustainability-risk"] = 1;
@@ -63,16 +71,50 @@ export default function RiskAssessment() {
     toast(finished ? "Sustainability risk assessment submitted." : "Assessment area submitted.");
   };
 
+  const cars = Object.values(db.onboarding.riskAssessment.car ?? {});
+  // Demo stand-in for the SQM callback that pushes a new CAR stage back to the portal (applies to every CAR).
+  const simulateSqm = (stage: CarStage) =>
+    mutate((d) => {
+      for (const car of Object.values(d.onboarding.riskAssessment.car ?? {})) Object.assign(car, { stage, updatedAt: new Date().toISOString() });
+    });
+
   return (
     <div className="reg-main">
-      {!locked && (
+      {(!locked || cars.length > 0) && (
         <DemoFill
-          onFill={() => {
-            mutate(fillDemoRisk);
-            openAll();
-            requestAnimationFrame(() => document.getElementById("risk-questions")?.scrollIntoView({ behavior: "smooth", block: "start" }));
-          }}
-        />
+          onFill={
+            locked
+              ? undefined
+              : () => {
+                  mutate(fillDemoRisk);
+                  openAll();
+                  requestAnimationFrame(() => document.getElementById("risk-questions")?.scrollIntoView({ behavior: "smooth", block: "start" }));
+                }
+          }
+          secondary={
+            locked
+              ? undefined
+              : {
+                  label: "Fill demo data (not passed)",
+                  onFill: () => {
+                    mutate(fillDemoRiskFail);
+                    openAll();
+                    requestAnimationFrame(() => document.getElementById("risk-questions")?.scrollIntoView({ behavior: "smooth", block: "start" }));
+                  },
+                }
+          }
+        >
+          {cars.length > 0 && (
+            <select className="demo-sqm-select" value="" aria-label={t("Demo: SQM update")} onChange={(e) => e.target.value && simulateSqm(e.target.value as CarStage)}>
+              <option value="">{t("Demo: SQM update")}…</option>
+              {CAR_STAGES.map((stage) => (
+                <option key={stage} value={stage}>
+                  {t(stage)}
+                </option>
+              ))}
+            </select>
+          )}
+        </DemoFill>
       )}
       <div className="notice">
         {t("Demo only: Inherent Risk and the assessment score are calculated with mock rules, and the questions are illustrative. The real scoring rules and question bank were not provided.")}
@@ -113,6 +155,8 @@ export default function RiskAssessment() {
             const passedTopic = score.level !== "High";
             if (lockedTopic) {
               // Already assessed: show the result in the row itself, nothing to expand.
+              // Still High -> SQM created a CAR; the row also carries its stage and the link to answer the CAP in SQM.
+              const car = passedTopic ? undefined : db.onboarding.riskAssessment.car?.[key];
               return (
                 <div className="risk-item needs-assessment submitted" key={key}>
                   <div className="risk-item-head static result">
@@ -127,6 +171,24 @@ export default function RiskAssessment() {
                       <Badge status="Questionnaire completed" />
                     </span>
                   </div>
+                  {car && (
+                    <div className="risk-car">
+                      <div className="risk-car-info">
+                        <Badge status={car.stage} />
+                        <span className="risk-car-no">{car.carNo}</span>
+                        <small>{t(CAR_STAGE_HINT[car.stage])}</small>
+                      </div>
+                      <a
+                        className={`button ${carNeedsSupplierAction(car.stage) ? "primary" : ""}`}
+                        href={sqmCarUrl(car.carNo)}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                      >
+                        {carNeedsSupplierAction(car.stage) ? t("Fill in CAP in SQM") : t("View in SQM")}
+                        <ExternalLinkIcon />
+                      </a>
+                    </div>
+                  )}
                 </div>
               );
             }

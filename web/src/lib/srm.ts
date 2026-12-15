@@ -194,7 +194,7 @@ const text = (errors: Errors, key: string, value: string, max: number, required 
   else if (value.length > max) errors[key] = `Maximum ${max} characters.`;
 };
 
-export function projectErrors(p: SrmProject): Errors {
+export function projectErrors(p: SrmProject, requireProgress = true): Errors {
   const e: Errors = {};
   if (!p.selectType) e.selectType = "Select a type.";
   text(e, "name", p.name, 255);
@@ -207,8 +207,8 @@ export function projectErrors(p: SrmProject): Errors {
   if (!p.endDate) e.endDate = REQUIRED;
   else if (p.startDate && p.endDate < p.startDate) e.endDate = "End date cannot be before the start date.";
   if (p.files.length < 1) e.files = "Attach at least 1 PDF (max 3).";
-  if (!/^\d{4}-\d{2}$/.test(p.updateMonth)) e.updateMonth = "Select the update month.";
-  if (!p.progress) e.progress = "Select the progress.";
+  if (requireProgress && !/^\d{4}-\d{2}$/.test(p.updateMonth)) e.updateMonth = "Select the update month.";
+  if (requireProgress && !p.progress) e.progress = "Select the progress.";
   text(e, "details", p.details, 5000, false);
   return e;
 }

@@ -125,7 +125,7 @@ function addRef(db: Db, request: QslRequest, targetId: string, docIndex: number,
 export function attachDocument(db: Db, id: string, targetId: string, docId: string, note = ""): Result {
   const found = access(db, id, "upload");
   if (!found.ok) return found;
-  const index = db.documents.findIndex((doc, position) => docKey(db, position) === docId);
+  const index = db.documents.findIndex((_doc, position) => docKey(db, position) === docId);
   if (index < 0) return fail("Document not found.");
   const added = addRef(db, found.value, targetId, index, note);
   if (!added.ok) return added;

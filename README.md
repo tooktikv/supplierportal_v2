@@ -5,10 +5,11 @@
 The app lives in [web/](web) (Next.js). It has no backend; all data is fictional and saved in the brows.
 
 ```bash
-cd web
 npm install
 npm run dev      # http://localhost:3000
 ```
+
+Every command runs from the repository root and is forwarded to [web/](web): `npm run dev`, `build`, `start`, `lint`, `typecheck`, `build:offline`, and `check` (lint + typecheck + build). `npm install` at the root also installs the `web/` dependencies.
 
 The location map in registration uses Google Maps. Create `web/.env.local` (git-ignored) with a browser key that has the **Maps JavaScript API** and **Geocoding API** enabled, then restart `npm run dev`:
 

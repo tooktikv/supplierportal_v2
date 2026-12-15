@@ -9,6 +9,8 @@ import { registrationDone } from "@/lib/onboarding";
 import { useI18n } from "@/lib/i18n";
 import { NEEDS_ACTION } from "@/lib/qsl";
 import { listRequests } from "@/lib/qsl-service";
+import { hasCpfSrmAccess } from "@/lib/srm-access";
+import { useSrmSlmDemo } from "@/lib/use-srm-slm-demo";
 import { usePortal } from "@/lib/store";
 
 const ICONS: Record<string, ReactNode> = {
@@ -57,6 +59,8 @@ export default function PortalShell({ children }: { children: ReactNode }) {
   const router = useRouter();
   const [menuOpen, setMenuOpen] = useState(false);
   const registered = registrationDone(db);
+  const slm = useSrmSlmDemo(db.profile.id);
+  const srmAccess = registered && (slm?.granted ?? hasCpfSrmAccess(db));
 
   // Same guards as the mock-up: other pages stay locked until registration is submitted.
   useEffect(() => {
@@ -91,7 +95,8 @@ export default function PortalShell({ children }: { children: ReactNode }) {
         <div className="nav-label">{t("Workspace")}</div>
         <nav className="nav-list" aria-label={t("Main navigation")}>
           {NAV.map((item) => {
-            const locked = !registered && item.href !== routes.onboarding;
+            const needsCpfAccess = registered && item.href === routes.srm && !srmAccess;
+            const locked = (!registered && item.href !== routes.onboarding) || needsCpfAccess;
             const active = pathname.startsWith(item.match);
             const body = (
               <>
@@ -102,7 +107,7 @@ export default function PortalShell({ children }: { children: ReactNode }) {
               </>
             );
             return locked ? (
-              <button key={item.label} className="nav-item" disabled title={t("Complete supplier registration first.")}>
+              <button key={item.label} className="nav-item" disabled title={needsCpfAccess ? (lang === "th" ? "รอ CPF เปิดสิทธิ์ SRM" : "Waiting for CPF to grant SRM access") : t("Complete supplier registration first.")}>
                 {body}
               </button>
             ) : (

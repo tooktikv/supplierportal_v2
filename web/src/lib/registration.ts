@@ -215,7 +215,7 @@ const OWNER_FIELDS: RegFieldSpec[] = [
   ...[...regPerson("o_"), ...regReach("o_")].map((f): RegFieldSpec => ({ ...f, lockWhen: ownerSame })),
 ];
 
-export const CONTACT_TYPES = ["Company owner", "Contact person", "Factory / manufacturer contact"];
+const CONTACT_TYPES = ["Company owner", "Contact person", "Factory / manufacturer contact"];
 
 /** Add/edit contact form on the Company Profile: the onboarding person fields (Thai and English names both required) plus mobile and email. */
 export const PROFILE_CONTACT_FIELDS: RegFieldSpec[] = [
@@ -359,7 +359,7 @@ export const regCatFields = (): RegFieldSpec[] => [
   { k: "files", label: "แคตตาล็อก (Catalog)", t: "file", kind: "pdf", req: 1 },
 ];
 
-export const SITE_TYPES = ["โรงงานผลิต", "คลังสินค้า", "ร้านค้า / สาขา", "ฟาร์ม / พื้นที่เพาะปลูก"];
+const SITE_TYPES = ["โรงงานผลิต", "คลังสินค้า", "ร้านค้า / สาขา", "ฟาร์ม / พื้นที่เพาะปลูก"];
 
 export const SITE_FIELDS: RegFieldSpec[] = [
   { k: "siteType", label: "ประเภทสถานที่", t: "select", opts: SITE_TYPES, req: 1, span: 2, ph: "เลือกประเภทสถานที่" },
